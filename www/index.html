@@ -581,6 +581,7 @@ details.adv summary::-webkit-details-marker{display:none}
 <button id="ftpill" hidden data-a="ft-open" aria-label="Open focus timer"></button>
 <div id="toast"></div>
 
+<script src="config.js"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -625,7 +626,7 @@ const lab=(i,t,right='')=>`<div class="lab"><span class="lic">${ic(i)}</span><sp
 const FLAME='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 2c.8 3.6-2 5.4-2 8 0 1.4 1 2.4 2.2 2.4 1.5 0 2.4-1.3 2.1-3.1 2.4 1.7 4.2 4.3 4.2 7.2A7 7 0 0 1 5 16.6C5 11.8 10 9.3 12.5 2z"/></svg>';
 
 /* ---------- store: saved on this device (file on Android, IndexedDB on laptop) ---------- */
-const APP_VERSION='1.0.0',DATA_V=1,LS='northstar.v1',FILE='northstar-data.json';
+const APP_VERSION='1.1.0',DATA_V=1,LS='northstar.v1',FILE='northstar-data.json';
 const NATIVE=!!window.Capacitor?.isNativePlatform?.();
 const PL=n=>window.Capacitor?.Plugins?.[n];
 let R={},pending=new Set(),loaded=false;
@@ -660,8 +661,7 @@ const setS=p=>put({...S(),...p,id:'settings',kind:'settings'});
 
 let sync='local';
 function setSync(s){sync=s;document.querySelectorAll('.syncl').forEach(e=>e.textContent=syncText())}
-const syncText=()=>({local:'Saved on this device',syncing:'Syncing…',synced:'Synced',offline:'Offline · will sync later',error:'Sync paused · saved on this device'})[sync];
-function push(){/* Google Drive sync arrives in the next update */}
+const syncText=()=>({local:'Saved on this device',syncing:'Syncing…',synced:'Synced with Google Drive',offline:'Offline · will sync when connected',error:'Sync paused · saved on this device',tap:'Click anywhere to sync',setup:'Sync needs setup'})[sync]||'Saved on this device';
 
 /* ---------- habit logic ---------- */
 const habits=()=>all('habit').sort(byOrder);
@@ -897,7 +897,7 @@ function vProgress(){
  <div class="card" data-blk="p-heat"><h2>Consistency · 26 weeks</h2>${heat(26,15)}</div>
  ${balanceCard()}
  <div class="card" data-blk="p-strength"><h2>Habit strength</h2>${habits().map(h=>{const v=strength(h);return`<div class="hb"><span>${esc(h.name)}</span><div class="pb"><i style="width:${v}%"></i></div><span class="sm">${Math.round(v)}%</span></div>`}).join('')||'<p class="mu">No habits yet</p>'}<p class="mu sm" style="margin:8px 0 0">Grows with every completion and fades slowly with misses, so one bad day never wipes out months of work. Skipped and paused days don't count.</p></div>
- <div class="card" data-blk="p-insights"><div class="chips" style="margin-bottom:6px">${[['d','Daily'],['w','Weekly'],['m','Four weeks']].map(([k,n])=>`<button class="chip${st.ins===k?' on':''}" data-a="i-tab" data-id="${k}">${n}</button>`).join('')}</div>${insight(st.ins)}</div></div></div>`;
+ <div class="card" data-blk="p-insights"><div class="chips" style="margin-bottom:6px">${[['d','Daily'],['w','Weekly'],['m','Four weeks']].map(([k,n])=>`<button class="chip${st.ins===k?' on':''}" data-a="i-tab" data-id="${k}">${n}</button>`).join('')}</div>${insight(st.ins)}${aiOn()?aiInsBox(st.ins):''}</div></div></div>`;
 }
 function vTraining(){
  const t=today(),s=S(),L=tlog(t),ws=weekStart(t),done=weekSessions(t),list=exs(),plans=[...new Set(list.map(e=>e.plan).filter(Boolean))];
@@ -968,7 +968,7 @@ const themeBtns=s=>`<div class="sw">${THEMES.map(([k,n])=>`<button type="button"
 function vPrefs(){
  const s=S(),qs=all('quote').sort(byOrder);
  return head('<em>Settings</em>','Quotes, notifications, appearance, backup')+
- `<div class="sgrid"><div class="card"><div class="row"><h2 class="sp" style="margin:0">Quotes</h2><button class="btn sm pri" data-a="q-add">+ Add quote</button></div>${qs.map(q=>`<div class="food"><div class="nm" data-a="q-edit" data-id="${q.id}"><b style="white-space:normal;font-family:var(--fh);font-weight:400;font-size:1.2rem;font-style:italic">${esc(q.text)}</b>${q.by?`<span class="mu sm">— ${esc(q.by)}</span>`:''}</div></div>`).join('')||'<div class="empty">Add quotes you like. They show on Home and, on your phone, as reminders.</div>'}</div>
+ `<div class="sgrid"><div class="card"><div class="row"><h2 class="sp" style="margin:0">Quotes</h2>${aiOn()?`<button class="btn sm ghost" data-a="ai-quotes">✦ Suggest</button>`:''}<button class="btn sm pri" data-a="q-add">+ Add quote</button></div><div id="aiq"></div>${qs.map(q=>`<div class="food"><div class="nm" data-a="q-edit" data-id="${q.id}"><b style="white-space:normal;font-family:var(--fh);font-weight:400;font-size:1.2rem;font-style:italic">${esc(q.text)}</b>${q.by?`<span class="mu sm">— ${esc(q.by)}</span>`:''}</div></div>`).join('')||'<div class="empty">Add quotes you like. They show on Home and, on your phone, as reminders.</div>'}</div>
  ${startCard()}
  ${accountCard()}
  ${aiCard()}
@@ -992,18 +992,28 @@ function blockList(){const q=(st.blkq||'').toLowerCase(),sc=st.blksec||'',h=S().
  if(!q&&!sc){const off=BLOCKS.filter(b=>h.includes(b[0]));return off.length?`<p class="mu sm" style="margin:10px 0 4px">Currently hidden:</p>`+off.map(([id,sec,n])=>`<label class="blk"><span class="sp"><b>${esc(n)}</b><span class="mu sm"> · ${esc(sec)}</span></span><input type="checkbox" data-c="blk" data-id="${id}" aria-label="Show ${esc(n)}"><i class="sw2"></i></label>`).join(''):''}
  const rows=BLOCKS.filter(([id,sec,n])=>(!sc||sec===sc)&&(!q||(sec+' '+n).toLowerCase().includes(q)));
  return rows.length?rows.map(([id,sec,n])=>`<label class="blk"><span class="sp"><b>${esc(n)}</b><span class="mu sm"> · ${esc(sec)}</span></span><input type="checkbox" data-c="blk" data-id="${id}" ${h.includes(id)?'':'checked'} aria-label="Show ${esc(n)}"><i class="sw2"></i></label>`).join(''):'<p class="mu sm">No block matches.</p>'}
+const GSVG='<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.9-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+const agoTxt=ms=>{if(!ms)return'never';const m=Math.round((Date.now()-ms)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
 function accountCard(){const s=S();
- return `<details class="card dcard" id="accd"${st.accOpen?' open':''}><summary><div class="acct" style="margin:0"><div class="gav">G</div><div class="sp"><h2 style="margin:0 0 2px">Account &amp; sync</h2><b>Not signed in</b><div class="mu sm">Saved on this device only</div></div><span class="chev">›</span></div></summary><div class="dbody">
- <button class="btn gbtn" data-a="g-signin"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.9-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button>
- <ul class="mu sm" style="margin:12px 0 0;padding-left:18px"><li>Your data is kept in a private app folder in <b>your own</b> Google Drive.</li><li>Sign in on your laptop and phone with the same account and they sync whenever there is internet.</li><li>Not signed in? Nothing changes; the app works fully on this device.</li></ul>
- <label class="blk" style="margin-top:8px;border:0"><span class="sp"><b>Automatic daily backup</b><span class="mu sm" style="display:block">Once a day when online. If offline, it catches up as soon as you are connected.</span></span><input type="checkbox" checked disabled><i class="sw2"></i></label><p class="mu sm" style="margin:2px 0 0">Available after you sign in (next update)</p></div></details>`}
-function aiCard(){const s=S(),steps=[['Create a Claude Console account','platform.claude.com'],['Buy $5 of credit (≈ ₹475), keep auto-reload off','lasts a year at ₹40 a month'],['Create an API key','Settings → API keys → Create key'],['Paste the key below and tap Connect','stored only on this device']];
- return `<details class="card dcard" id="aic"${st.aiOpen?' open':''}><summary><div class="acct" style="margin:0;align-items:flex-start"><div class="orb2 sm"><i></i><i></i></div><div class="sp"><h2 style="margin:0 0 2px">AI features</h2><b>${esc(s.bName||'Nova')}, your AI Buddy</b><div class="mu sm">Claude Haiku 5.5 · not connected</div><div class="chips" style="flex-wrap:wrap;margin-top:8px">${['Buddy chats','Written reflections','Journal companion','Smart reminders','Task breakdowns','Brain dump → notes','Skill ideas','Growth advice'].map(x=>`<span class="tag">${x}</span>`).join('')}</div></div><span class="chev">›</span></div></summary><div class="dbody">
- <ol class="aisteps">${steps.map(([a,b],i)=>`<li><span class="n">${i+1}</span><span><b>${a}</b><small class="mu">${b}</small></span></li>`).join('')}</ol>
- <div class="row" style="flex-wrap:wrap"><input placeholder="sk-ant-…  (arrives in a later update)" disabled aria-label="Claude API key" style="flex:1;min-width:200px"><button class="btn pri" data-a="ai-connect">Connect</button></div>
- <div class="row" style="margin-top:10px;flex-wrap:wrap"><span class="mu sm sp">Monthly AI limit</span><div class="chips">${[20,40,60].map(v=>`<button class="chip${(s.aiCap||40)===v?' on':''}" data-a="ai-cap" data-id="${v}">₹${v}</button>`).join('')}</div></div>
- <p class="mu sm" style="margin:10px 0 6px">Personal journal entries are never sent. Without a key, the app works exactly as it does now.</p>
- <label class="blk" style="border:0"><span class="sp"><b>Show the AI Buddy preview</b><span class="mu sm" style="display:block">See the design with sample conversations</span></span><input type="checkbox" data-c="ai-prev" ${s.aiPreview?'checked':''}><i class="sw2"></i></label></div></details>`}
+ if(!acct)return `<details class="card dcard" id="accd"${st.accOpen?' open':''}><summary><div class="acct" style="margin:0"><div class="gav">G</div><div class="sp"><h2 style="margin:0 0 2px">Account &amp; sync</h2><b>Not signed in</b><div class="mu sm">Saved on this device only</div></div><span class="chev">›</span></div></summary><div class="dbody">
+ <button class="btn gbtn" data-a="g-signin">${GSVG}Sign in with Google</button>
+ <ul class="mu sm" style="margin:12px 0 0;padding-left:18px"><li>Your data is kept in a private app folder in <b>your own</b> Google Drive.</li><li>Sign in on your laptop and phone with the same account and they sync whenever there is internet.</li><li>Not signed in? Nothing changes; the app works fully on this device.</li><li>Anything already on this device is kept and merged in.</li></ul></div></details>`;
+ const bk=s.backup!==false;
+ return `<details class="card dcard" id="accd"${st.accOpen?' open':''}><summary><div class="acct" style="margin:0"><div class="gav">${esc((acct.name||acct.email||'G')[0].toUpperCase())}</div><div class="sp"><h2 style="margin:0 0 2px">Account &amp; sync</h2><b>${esc(acct.name||acct.email)}</b><div class="mu sm syncl">${esc(syncText())}</div></div><span class="chev">›</span></div></summary><div class="dbody">
+ <div class="mem"><span class="sp"><b>${esc(acct.email)}</b><small class="mu" style="display:block">Last synced ${esc(agoTxt(lastSync))}</small></span><button class="btn sm" data-a="g-sync">Sync now</button></div>
+ <label class="blk" style="margin-top:8px;border:0"><span class="sp"><b>Automatic daily backup</b><span class="mu sm" style="display:block">A copy goes to the “Northstar backups” folder in your Drive once a day when online (last 30 kept). Offline? It catches up when you are connected.${acct.lastBk?` Last backup: ${esc(short(acct.lastBk))}.`:''}</span></span><input type="checkbox" data-c="g-backup" ${bk?'checked':''}><i class="sw2"></i></label>
+ <ul class="mu sm" style="margin:8px 0 10px;padding-left:18px"><li>Sync runs when the app opens, every few minutes while open, and soon after each change.</li>${NATIVE?'':'<li>On the laptop, Google asks again about once an hour of use. If it does, the next click you make syncs (a small window may flash).</li>'}</ul>
+ <button class="btn ghost sm" data-a="g-signout">Sign out on this device</button><p class="mu sm" style="margin:6px 0 0">Signing out keeps everything on this device and in your Drive.</p></div></details>`}
+function aiCard(){const s=S(),steps=[['Create a Claude Console account','platform.claude.com'],['Buy $5 of credit (≈ ₹475), keep auto-reload off','lasts a year at ₹40 a month'],['Create an API key','Settings → API keys → Create key'],['Paste the key below and tap Connect','stored only on this device']],on=aiOn(),sp=aiSpent(),cap=aiCap();
+ const capRow=`<div class="row" style="margin-top:10px;flex-wrap:wrap"><span class="mu sm sp">Monthly AI limit</span><div class="chips">${[20,40,60].map(v=>`<button class="chip${cap===v?' on':''}" data-a="ai-cap" data-id="${v}">₹${v}</button>`).join('')}</div></div>`;
+ return `<details class="card dcard" id="aic"${st.aiOpen?' open':''}><summary><div class="acct" style="margin:0;align-items:flex-start"><div class="orb2 sm"><i></i><i></i></div><div class="sp"><h2 style="margin:0 0 2px">AI features</h2><b>${esc(s.bName||'Nova')}, your AI Buddy</b><div class="mu sm">Claude Haiku 5.5 · ${on?`connected · ${rs(sp)} of ₹${cap} this month`:'not connected'}</div><div class="chips" style="flex-wrap:wrap;margin-top:8px">${['Buddy chats','Written reflections','Journal companion','Smart reminders','Task breakdowns','Brain dump → notes','Skill ideas','Growth advice'].map(x=>`<span class="tag">${x}</span>`).join('')}</div></div><span class="chev">›</span></div></summary><div class="dbody">
+ ${on?`<div class="mem"><span class="sp"><b>Connected on this device</b><small class="mu" style="display:block">Key ending ••••${esc(aiKey().slice(-4))} · stays on this device, never synced</small></span><button class="btn sm ghost" data-a="ai-off">Disconnect</button></div>
+ <div class="pb" style="margin-top:10px"><i style="width:${Math.min(100,sp/cap*100)}%"></i></div><p class="mu sm" style="margin:6px 0 0">${rs(sp)} used this month (all your devices). AI pauses at ₹${cap} and resets on the 1st.</p>${capRow}
+ <p class="mu sm" style="margin:10px 0 0">On your other device, paste a key there too. You can make a second key in the Claude Console; both use the same credit.</p>`
+ :`<ol class="aisteps">${steps.map(([a,b],i)=>`<li><span class="n">${i+1}</span><span><b>${a}</b><small class="mu">${b}</small></span></li>`).join('')}</ol>
+ <form id="aikf" class="row" style="flex-wrap:wrap"><input id="aikey" type="password" autocomplete="off" placeholder="sk-ant-…" aria-label="Claude API key" style="flex:1;min-width:200px"><button class="btn pri" type="submit">Connect</button></form>${capRow}
+ <label class="blk" style="border:0"><span class="sp"><b>Show the AI Buddy preview</b><span class="mu sm" style="display:block">See the design with sample conversations</span></span><input type="checkbox" data-c="ai-prev" ${s.aiPreview?'checked':''}><i class="sw2"></i></label>`}
+ <p class="mu sm" style="margin:10px 0 0">Personal journal entries are never sent. Without a key, the app works exactly the same.</p></div></details>`}
 function startOpts(){const t=today(),d=parseK(t),nm=addDays(t,(8-d.getDay())%7||7),ny=(d.getMonth()===11?d.getFullYear()+1:d.getFullYear())+'-'+(d.getMonth()===11?'01':pad(d.getMonth()+2))+'-01';
  return [['Today',t],['Tomorrow',addDays(t,1)],['Next Monday',nm],['1st of next month',ny],['Decide later','later']]}
 function startCard(){const s0=startK(),t=today();
@@ -1096,9 +1106,9 @@ function reviewSheet(w){
  const e=addDays(w,6),t=today(),end=e<t?e:t,a=avg(w,end),td=tasks().filter(x=>x.doneAt&&x.doneAt>=w&&x.doneAt<=e).length;let ss=0;for(let k=w;k<=end;k=addDays(k,1))if(sessionOn(k))ss++;
  const km=runs().filter(r=>r.date>=w&&r.date<=e).reduce((x,r)=>x+num(r.dist),0),fm=focusMin(w,e);
  sheet('Weekly review',`<div class="kpis"><div class="kpi"><b>${fmtPct(a)}</b><span>Habit average</span></div><div class="kpi"><b>${td}</b><span>Tasks done</span></div><div class="kpi"><b>${ss}</b><span>Sessions</span></div><div class="kpi"><b>${r1(km)}</b><span>Km run</span></div><div class="kpi"><b>${fm}</b><span>Focus min</span></div></div>
- <label class="f">What went well this week?<textarea id="q1" autofocus style="min-height:80px"></textarea></label><label class="f">What didn't go to plan, and why?<textarea id="q2" style="min-height:80px"></textarea></label><label class="f">One focus for next week<input id="q3"></label><p class="mu sm" style="margin:0">Saved to your journal, tagged “weekly review”.</p>`,
+ <label class="f">What went well this week?<textarea id="q1" autofocus style="min-height:80px"></textarea></label><label class="f">What didn't go to plan, and why?<textarea id="q2" style="min-height:80px"></textarea></label><label class="f">One focus for next week<input id="q3"></label>${aiOn()?`<button type="button" class="btn ghost sm" data-a="ai-reflect" data-id="${w}" style="justify-self:start">✦ Ask ${esc(S().bName||'Nova')} for a reflection</button><div id="airef" class="nmtb" hidden></div>`:''}<p class="mu sm" style="margin:0">Saved to your journal, tagged “weekly review”.</p>`,
  ()=>{const a1=$('#q1').value.trim(),a2=$('#q2').value.trim(),a3=fv('q3');if(!a1&&!a2&&!a3){toast('Answer at least one question');return false}
-  put({id:uid('j'),kind:'jr',date:t,title:`Weekly review · ${short(w)} – ${short(e)}`,text:`What went well\n${a1||'–'}\n\nWhat didn't go to plan\n${a2||'–'}\n\nFocus for next week\n${a3||'–'}`,mood:0,tags:['weekly review'],pin:false},1);
+  put({id:uid('j'),kind:'jr',date:t,title:`Weekly review · ${short(w)} – ${short(e)}`,text:`What went well\n${a1||'–'}\n\nWhat didn't go to plan\n${a2||'–'}\n\nFocus for next week\n${a3||'–'}`+($('#airef')?.dataset.v?`\n\n${S().bName||'Nova'}'s reflection\n${$('#airef').dataset.v}`:''),mood:0,tags:['weekly review'],pin:false},1);
   put({id:'wr-'+w,kind:'review',week:w,done:t});toast('Weekly review saved to your journal')},null,'Save review');
 }
 /* ---------- focus timer ---------- */
@@ -1214,26 +1224,38 @@ const BD={seen:{},cur:'c1',q:'',tab:'notes',mob:'chat',ctx:false,ctxSel:[],typin
   {nb:'Psychology',title:'Why I procrastinate',sum:'Mostly avoiding a feeling, not a task. Starting for 2 minutes lowers the feeling.',pts:['Name the feeling','2-minute start'],q:''},
   {nb:'Skills',title:'Public speaking basics',sum:'Slow down, pause after key points, one idea per slide.',pts:['Practice out loud twice','Record once'],q:'Pauses feel long to you and confident to them.'},
   {nb:'Study',title:'SQL joins',sum:'INNER keeps matches, LEFT keeps everything from the left table, FULL keeps both.',pts:['Draw the two tables first'],q:''}]};
-const bdChat=()=>BD.chats.find(c=>c.id===BD.cur)||BD.chats[0];
+const SAMPLE_MEM=['Starting on 1 January','Studies best in the morning','Motivated by streaks, dislikes guilt-trips','Goal: run 10K by March'];
+const memList=()=>S().bMem||(aiOn()?[]:SAMPLE_MEM);
+function bdLoad(){const real=aiOn();if(!BD.sample)BD.sample={chats:BD.chats,notes:BD.notes,cur:BD.cur};
+ if(!real){if(BD.real){BD.chats=BD.sample.chats;BD.notes=BD.sample.notes;BD.cur=BD.sample.cur}BD.real=false;return}
+ if(!BD.real)BD.cur='';BD.real=true;
+ BD.chats=all('chat').sort((a,b)=>(b.upd||b.u||0)-(a.upd||a.u||0));
+ if(!BD.chats.length){const now=Date.now(),c={id:uid('c'),kind:'chat',title:'Say hello',mode:'coach',created:now,upd:now,msgs:[{r:'b',t:`Hi${S().name?' '+S().name:''}! I'm ${S().bName||'Nova'}. I can see your habits, tasks, goals, runs and journal (never the entries you mark personal). Ask me anything, or tap a suggestion below.`}]};put(c,1);BD.chats=[c]}
+ BD.notes=all('note').sort((a,b)=>(b.u||0)-(a.u||0))}
+const bdSave=ch=>{if(BD.real&&ch&&ch.kind==='chat'){ch.upd=Date.now();put(ch,1)}};
+const whenLbl=ms=>{const d=daysBetween(dkey(new Date(ms||Date.now())),today());return d<=0?'Today':d===1?'Yesterday':d<7?'This week':'Earlier'};
+const bdChat=()=>{bdLoad();return BD.chats.find(c=>c.id===BD.cur)||BD.chats[0]};
 function bdCard(c){if(!c)return'';
  if(c.k==='stat')return `<div class="bcard">${c.rows.map(([l,p,v])=>`<div class="hb" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto"><span>${esc(l)}</span><div class="pb"><i style="width:${p}%"></i></div><span class="sm">${esc(v)}</span></div>`).join('')}</div>`;
  const btns=(id,ok,no)=>c.state==='pending'?`<div class="row" style="margin-top:10px"><button class="btn sm pri" data-a="bd-ok" data-id="${id}">${ok}</button><button class="btn sm ghost" data-a="bd-no" data-id="${id}">${no}</button></div>`:`<div class="tag ${c.state==='ok'?'up':''}" style="display:inline-block;margin-top:10px">${c.state==='ok'?'✓ Approved':'Dismissed'}</div>`;
  if(c.k==='act')return `<div class="bcard act"><div class="kick" style="letter-spacing:.14em">SUGGESTION</div><b>${esc(c.title)}</b><p class="mu sm" style="margin:4px 0 0">${esc(c.desc)}</p>${btns(c.id,'Approve','Not now')}</div>`;
  if(c.k==='steps')return `<div class="bcard act"><div class="kick" style="letter-spacing:.14em">BREAKDOWN · ${esc(c.title)}</div><ol class="steps">${c.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${btns(c.id,'Add as tasks','Not now')}</div>`;
  if(c.k==='rem')return `<div class="bcard act"><div class="kick" style="letter-spacing:.14em">REMINDER REQUEST</div><b>${esc(c.text)}</b><p class="mu sm" style="margin:4px 0 0">${esc(c.when)}</p>${btns(c.id,'Allow','No thanks')}</div>`;
- if(c.k==='quiz')return `<div class="bcard"><b>${esc(c.q)}</b><div class="qopts">${c.opts.map((o,i)=>`<button class="${c.pick==null?'':i===c.ans?'right':i===c.pick?'wrong':''}" data-a="bd-quiz" data-id="${c.id}:${i}" ${c.pick!=null?'disabled':''}>${esc(o)}</button>`).join('')}</div>${c.pick!=null?`<p class="sm" style="margin:8px 0 0">${c.pick===c.ans?'Right. A craving is the motivation the cue creates.':'Not quite. A craving comes next: the cue creates the urge.'}</p>`:''}</div>`;
+ if(c.k==='note')return `<div class="bcard"><div class="kick" style="letter-spacing:.14em">SAVED TO NOTES</div><b>${esc(c.title)}</b> <span class="tag">${esc(c.nb)}</span></div>`;
+ if(c.k==='mem')return `<div class="bcard"><div class="kick" style="letter-spacing:.14em">REMEMBERED</div><span>${esc(c.text)}</span><p class="mu sm" style="margin:4px 0 0">Change this any time under Memory.</p></div>`;
+ if(c.k==='quiz')return `<div class="bcard"><b>${esc(c.q)}</b><div class="qopts">${c.opts.map((o,i)=>`<button class="${c.pick==null?'':i===c.ans?'right':i===c.pick?'wrong':''}" data-a="bd-quiz" data-id="${c.id}:${i}" ${c.pick!=null?'disabled':''}>${esc(o)}</button>`).join('')}</div>${c.pick!=null?`<p class="sm" style="margin:8px 0 0">${c.exp!=null?(c.pick===c.ans?'Right. ':'Not quite. ')+esc(c.exp):c.pick===c.ans?'Right. A craving is the motivation the cue creates.':'Not quite. A craving comes next: the cue creates the urge.'}</p>`:''}</div>`;
  return''}
 function bdAll(k){const o=[];for(const ch of BD.chats)for(const m of ch.msgs)if(m.c&&k.includes(m.c.k))o.push([ch,m.c]);return o}
 function vBuddy(){
  const s=S(),ch=bdChat(),name=s.bName||'Nova',q=BD.q.toLowerCase(),groups={};
- for(const c of BD.chats){if(q&&!(c.title+' '+c.msgs.map(m=>m.t).join(' ')).toLowerCase().includes(q))continue;(groups[c.when]=groups[c.when]||[]).push(c)}
+ for(const c of BD.chats){if(q&&!(c.title+' '+c.msgs.map(m=>m.t).join(' ')).toLowerCase().includes(q))continue;const w=c.when||whenLbl(c.upd);(groups[w]=groups[w]||[]).push(c)}
  const left=`<aside class="bl card"><button class="btn pri" data-a="bd-new" style="width:100%">${ic('plus')} New chat</button><input id="bdq" placeholder="Search chats" value="${esc(BD.q)}" aria-label="Search chats" style="margin:10px 0">
-  <div class="bll">${Object.entries(groups).map(([g,cs])=>`<div class="grp">${esc(g)}</div>`+cs.map(c=>`<button class="bitem${c.id===ch.id?' on':''}" data-a="bd-open" data-id="${c.id}"><i class="md md-${c.mode}"></i><span class="sp"><b>${esc(c.title)}</b><small>${esc(MODES[c.mode][0])} · ${esc((c.msgs[c.msgs.length-1]?.t||'').slice(0,46))}</small></span></button>`).join('')).join('')||'<p class="mu sm">No chats match.</p>'}</div></aside>`;
- const sugg=({coach:['How was my week?','What should I focus on today?','Why do I keep missing reading?'],listen:['I just want to talk','Today was a lot','Something good happened'],study:['Quiz me on my notes','Explain my SQL note simply','Make flashcards from Psychology'],plan:['Plan my day','Break down a task','What can I drop this week?']})[ch.mode];
- const center=`<section class="bc card" data-mode="${ch.mode}"><div class="bh"><div class="orb2${BD.typing?' talk':''}"><i></i><i></i></div><div class="sp"><div class="bn">${esc(name)} <button class="ib ren" data-a="bd-ren" aria-label="Rename your buddy" title="Rename">✎</button></div><div class="mu sm">${esc(MODES[ch.mode][1])}</div></div><span class="tag" title="Preview: sample conversations">Preview</span></div>
+  <div class="bll">${Object.entries(groups).map(([g,cs])=>`<div class="grp">${esc(g)}</div>`+cs.map(c=>`<button class="bitem${c.id===ch.id?' on':''}" data-a="bd-open" data-id="${c.id}"><i class="md md-${c.mode}"></i><span class="sp"><b>${esc(c.title)}</b><small>${esc(MODES[c.mode][0])} · ${esc(([...c.msgs].reverse().find(m=>m.t)?.t||'').slice(0,46))}</small></span></button>`).join('')).join('')||'<p class="mu sm">No chats match.</p>'}</div></aside>`;
+ const sugg=({coach:['How was my week?','What should I focus on today?',BD.real?'Suggest a skill to learn':'Why do I keep missing reading?'],listen:['I just want to talk','Today was a lot','Something good happened'],study:['Quiz me on my notes','Explain my SQL note simply','Make flashcards from Psychology'],plan:['Plan my day','Break down a task','What can I drop this week?']})[ch.mode];
+ const center=`<section class="bc card" data-mode="${ch.mode}"><div class="bh"><div class="orb2${BD.typing?' talk':''}"><i></i><i></i></div><div class="sp"><div class="bn">${esc(name)} <button class="ib ren" data-a="bd-ren" aria-label="Rename your buddy" title="Rename">✎</button></div><div class="mu sm">${esc(MODES[ch.mode][1])}</div></div>${BD.real?'':'<span class="tag" title="Preview: sample conversations">Preview</span>'}</div>
   <div class="chips bmodes">${Object.entries(MODES).map(([k,[n]])=>`<button class="chip${ch.mode===k?' on':''}" data-a="bd-mode" data-id="${k}"><i class="md md-${k}"></i>${n}</button>`).join('')}</div>
   <div class="bctx mu sm">Can see: habits, tasks, goals, runs, notes · journal (not personal entries)</div>
-  <div class="bmsgs" id="bmsgs">${(()=>{const sn=BD.seen[ch.id]??0;BD.seen[ch.id]=ch.msgs.length;return ch.msgs.map((m,i)=>[m,i>=sn?' new':''])})().map(([m,nw])=>m.r==='u'?`<div class="msg u${nw}">${esc(m.t)}</div>`:`<div class="msg b${nw}"><div class="bav"></div><div class="sp">${m.t?`<p>${esc(m.t)}</p>`:''}${bdCard(m.c)}${m.cost?`<div class="bmeta">${esc(m.cost)}${m.used?' · looked at '+esc(m.used):''}</div>`:''}</div></div>`).join('')}${BD.typing?'<div class="msg b"><div class="bav"></div><div class="dots3"><i></i><i></i><i></i></div></div>':''}</div>
+  <div class="bmsgs" id="bmsgs">${(()=>{const sn=BD.seen[ch.id]??0;BD.seen[ch.id]=ch.msgs.length;return ch.msgs.map((m,i)=>[m,i>=sn?' new':''])})().map(([m,nw])=>m.r==='u'?`<div class="msg u${nw}">${esc(m.t)}</div>`:`<div class="msg b${nw}"><div class="bav"></div><div class="sp">${m.t?`<p>${esc(m.t)}</p>`:''}${bdCard(m.c)}${m.cost!=null&&m.cost!==''?`<div class="bmeta">${esc(typeof m.cost==='number'?rs(m.cost):m.cost)}${m.used?' · looked at '+esc(m.used):''}</div>`:''}</div></div>`).join('')}${BD.typing?'<div class="msg b"><div class="bav"></div><div class="dots3"><i></i><i></i><i></i></div></div>':''}</div>
   <div class="chips bsug">${sugg.map(x=>`<button class="chip" data-a="bd-sugg" data-id="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   ${BD.ctxSel.length?`<div class="chips" style="margin-bottom:6px">${BD.ctxSel.map((x,i)=>`<button class="chip on" data-a="bd-ctxrm" data-id="${i}">${esc(x)} ✕</button>`).join('')}</div>`:''}
   ${BD.ctx?`<div class="bctxp">${[['Habit',habits().map(h=>h.name)],['Task',pendingTasks().map(x=>x.title)],['Goal',goals().map(g=>g.title)],['Note',BD.notes.map(n=>n.title)],['Journal',all('jr').filter(j=>!j.personal).map(j=>j.title||short(j.date))]].map(([k,a])=>`<div><span class="mu sm" style="font-weight:800">${k}</span>${a.slice(0,6).map(x=>`<button class="chip" data-a="bd-ctxadd" data-id="${esc(k+': '+x)}">${esc(x)}</button>`).join('')||'<span class="mu sm"> none yet</span>'}</div>`).join('')}</div>`:''}
@@ -1245,19 +1267,21 @@ function vBuddy(){
    ${shown.map(n=>`<details class="note"><summary><b>${esc(n.title)}</b><span class="tag">${esc(n.nb)}</span></summary><p>${esc(n.sum)}</p>${n.pts.length?`<ul>${n.pts.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}${n.q?`<blockquote>“${esc(n.q)}”<button class="btn sm ghost" data-a="bd-q2l" data-id="${esc(n.q)}">+ Add to quotes</button></blockquote>`:''}</details>`).join('')}`,
   memory:`<label class="f">Buddy's name<input data-c="s-set" data-id="bName" value="${esc(name)}"></label>
    <label class="f" style="margin-top:10px">Language<select data-c="s-set" data-id="bLang">${['Auto (follows how you write)','English','Hinglish'].map(x=>`<option${(s.bLang||'Auto (follows how you write)')===x?' selected':''}>${x}</option>`).join('')}</select></label>
-   <h3 class="ph">What ${esc(name)} remembers about you</h3>${(s.bMem||['Starting on 1 January','Studies best in the morning','Motivated by streaks, dislikes guilt-trips','Goal: run 10K by March']).map((m,i)=>`<div class="mem"><span class="sp">${esc(m)}</span><button class="ib" data-a="bd-memrm" data-id="${i}" aria-label="Forget">✕</button></div>`).join('')}
+   <h3 class="ph">What ${esc(name)} remembers about you</h3>${memList().map((m,i)=>`<div class="mem"><span class="sp">${esc(m)}</span><button class="ib" data-a="bd-memrm" data-id="${i}" aria-label="Forget">✕</button></div>`).join('')}
    <form id="memf" class="row" style="margin-top:8px"><input id="memin" placeholder="Add something to remember"><button class="btn sm">Add</button></form>
    <h3 class="ph">What ${esc(name)} can read</h3>${[['Habits, streaks & stats',1],['Tasks & goals',1],['Training, runs, food',1],['Notes',1],['Journal entries not marked personal',1],['Personal journal entries',0]].map(([l,on])=>`<div class="mem"><span class="sp">${l}</span><span class="tag ${on?'up':'down'}">${on?'Allowed':'Never'}</span></div>`).join('')}`,
   actions:bdAll(['act','steps']).map(([c,a])=>`<div class="mem" style="align-items:flex-start"><span class="sp"><b>${esc(a.title)}</b><small class="mu" style="display:block">from “${esc(c.title)}”</small></span><span class="tag ${a.state==='ok'?'up':''}">${a.state==='pending'?'Waiting':a.state==='ok'?'Approved':'Dismissed'}</span></div>`).join('')+'<p class="mu sm">Nothing changes in your app until you approve it.</p>',
-  reminders:`<div class="nmtb" style="margin-bottom:10px">${esc(name)} has permission to notify you, but only sends reminders you asked for in a chat. Always within 6 AM – 9 PM.</div>${bdAll(['rem']).filter(([,r])=>r.state==='ok').map(([c,r])=>`<div class="mem" style="align-items:flex-start"><span class="sp"><b>${esc(r.text)}</b><small class="mu" style="display:block">${esc(r.when)}</small></span><button class="btn sm ghost" data-a="bd-remoff" data-id="${r.id}">Stop</button></div>`).join('')||'<p class="mu sm">No reminders yet. Ask in a chat, e.g. “remind me about reading with something positive”.</p>'}`,
-  usage:`<div class="row" style="gap:14px"><svg viewBox="0 0 120 120" width="110">${arc(60,48,18.4/40,12,1)}<text x="60" y="64" text-anchor="middle" fill="var(--ink)" font-size="22" font-weight="700" font-family="Barlow Condensed,sans-serif">₹18.4</text><text x="60" y="80" text-anchor="middle" fill="var(--mu)" font-size="9">of ₹40</text></svg><div class="sp"><b>This month</b><p class="mu sm" style="margin:4px 0 0">AI pauses at ₹40 so your yearly credit lasts. Resets on the 1st.</p></div></div>
+  reminders:`<div class="nmtb" style="margin-bottom:10px">${esc(name)} has permission to notify you, but only sends reminders you asked for in a chat. Always within 6 AM – 9 PM.</div>${(BD.real?all('airem').filter(r=>r.on).map(r=>[{},{...r,when:remWhen(r)}]):bdAll(['rem']).filter(([,r])=>r.state==='ok')).map(([c,r])=>`<div class="mem" style="align-items:flex-start"><span class="sp"><b>${esc(r.text)}</b><small class="mu" style="display:block">${esc(r.when)}</small></span><button class="btn sm ghost" data-a="bd-remoff" data-id="${r.id}">Stop</button></div>`).join('')||'<p class="mu sm">No reminders yet. Ask in a chat, e.g. “remind me about reading with something positive”.</p>'}`,
+  usage:BD.real?(()=>{const sp=aiSpent(),cap=aiCap(),cats={};for(const u of all('aiuse').filter(x=>x.month===ym0()))for(const k in u.cats||{})cats[k]=(cats[k]||0)+u.cats[k];const tot=all('aiuse').reduce((a,x)=>a+(x.total||0),0);
+   return `<div class="row" style="gap:14px"><svg viewBox="0 0 120 120" width="110">${arc(60,48,Math.min(1,sp/cap),12,1)}<text x="60" y="64" text-anchor="middle" fill="var(--ink)" font-size="20" font-weight="700" font-family="Barlow Condensed,sans-serif">${rs(sp)}</text><text x="60" y="80" text-anchor="middle" fill="var(--mu)" font-size="9">of ₹${cap}</text></svg><div class="sp"><b>This month</b><p class="mu sm" style="margin:4px 0 0">AI pauses at ₹${cap} so your yearly credit lasts. Resets on the 1st. Counts all your devices.</p></div></div>
+   <div class="xpl sm" style="margin-top:10px">${Object.entries(AI_CATS).map(([k,n])=>`<div><span>${n}</span><b>${rs(cats[k]||0)}</b></div>`).join('')}</div><p class="mu sm">All time ${rs(tot)} · model: Claude Haiku 5.5 · ₹ estimated at ₹${INR} per $1</p>`})():`<div class="row" style="gap:14px"><svg viewBox="0 0 120 120" width="110">${arc(60,48,18.4/40,12,1)}<text x="60" y="64" text-anchor="middle" fill="var(--ink)" font-size="22" font-weight="700" font-family="Barlow Condensed,sans-serif">₹18.4</text><text x="60" y="80" text-anchor="middle" fill="var(--mu)" font-size="9">of ₹40</text></svg><div class="sp"><b>This month</b><p class="mu sm" style="margin:4px 0 0">AI pauses at ₹40 so your yearly credit lasts. Resets on the 1st.</p></div></div>
    <div class="xpl sm" style="margin-top:10px">${[['Buddy chats','₹6.1'],['Reflections & reviews','₹2.4'],['Reminders & quotes','₹1.3'],['Notes & brain dumps','₹2.0'],['Task breakdowns','₹0.6'],['Skills (web search)','₹6.0']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><p class="mu sm">Sample numbers · model: Claude Haiku 5.5</p>`};
  const right=`<aside class="br card"><div class="btabs">${T.map(([k,n])=>`<button class="${BD.tab===k?'on':''}" data-a="bd-tab" data-id="${k}">${n}</button>`).join('')}</div><div class="bpanel">${panel[BD.tab]}</div></aside>`;
  const mob=[['chat','Talk'],['chats','Chats'],['side','Notes & more']];
- return head(`Your <em>${esc(name)}</em>`,'AI Buddy · Claude Haiku 5.5 · design preview with sample conversations')+
+ return head(`Your <em>${esc(name)}</em>`,BD.real?`AI Buddy · Claude Haiku 5.5 · ${rs(aiSpent())} of ₹${aiCap()} used this month`:'AI Buddy · Claude Haiku 5.5 · design preview with sample conversations')+
   `<div class="mtabs chips">${mob.map(([k,n])=>`<button class="chip${BD.mob===k?' on':''}" data-a="bd-mob" data-id="${k}">${n}</button>`).join('')}</div><div class="bd m-${BD.mob}">${left}${center}${right}</div>`;
 }
-function bdSend(text){const ch=bdChat();if(!text.trim())return;document.activeElement?.blur?.();
+function bdSend(text){if(BD.real){bdSendReal(text);return}const ch=bdChat();if(!text.trim())return;document.activeElement?.blur?.();
  ch.msgs.push({r:'u',t:text+(BD.ctxSel.length?'  ['+BD.ctxSel.join(', ')+']':'')});BD.ctxSel=[];BD.ctx=false;BD.typing=true;render();
  setTimeout(()=>{BD.typing=false;const lo=text.toLowerCase();let m;
   if(/remind|notify/.test(lo))m={r:'b',t:'Happy to. Here is what I would send. Nothing goes out unless you allow it:',c:{k:'rem',id:uid('r'),text:'A short, positive reminder about your open habits',when:'Around 7:30 PM on days they are still open',state:'pending'},cost:'₹0.01'};
@@ -1278,7 +1302,7 @@ function render(){
  const nb=(list,bar)=>list.map(([k,n])=>`<button class="${st.view===k||(bar&&k==='more'&&['progress','nutrition','journal','prefs'].includes(st.view))?'on':''}" data-a="go" data-id="${k}" aria-label="${n}">${ic(k)}<span>${n}</span></button>`).join('');
  if(!$('#rail').firstChild){$('#rail').innerHTML=`<div class="orbb" title="Northstar"></div><div class="rin">${nb(NAV_R)}</div><div class="dot"></div>`;$('#bar').innerHTML=nb(NAV_B,1)}
  const more=['progress','goals','nutrition','journal','prefs','buddy'].includes(st.view);
- document.querySelectorAll('nav button').forEach(b=>{b.hidden=!secOn(b.dataset.id)||(b.dataset.id==='buddy'&&!S().aiPreview)});
+ document.querySelectorAll('nav button').forEach(b=>{b.hidden=!secOn(b.dataset.id)||(b.dataset.id==='buddy'&&!S().aiPreview&&!aiOn())});
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===st.view||(b.closest('#bar')&&b.dataset.id==='more'&&more)));
  $('#rail .dot').title=syncText();
  if(!secOn(st.view)){st.view='home'}
@@ -1342,7 +1366,7 @@ function taskSheet(t,q){
  const e=t||{q:q||'plan'};
  sheet(t?'Edit task':'New task',`<label class="f">Task<input id="f1" autofocus value="${esc(e.title||'')}" placeholder="Submit assignment"></label>
  <label class="f">Priority<select id="f2">${Object.entries(QS).map(([k,v])=>`<option value="${k}"${e.q===k?' selected':''}>${v[0]} — ${v[1]}</option>`).join('')}</select></label>
- <label class="f">Due date (optional)<input id="f3" type="date" value="${esc(e.due||'')}"></label><label class="f">Note (optional)<textarea id="f4" style="min-height:70px">${esc(e.note||'')}</textarea></label>${t&&!t.doneAt?`<button type="button" class="btn ghost sm" data-a="ft-task" data-id="${t.id}" style="justify-self:start">${ic('timer')} Focus on this task</button>`:''}`,
+ <label class="f">Due date (optional)<input id="f3" type="date" value="${esc(e.due||'')}"></label><label class="f">Note (optional)<textarea id="f4" style="min-height:70px">${esc(e.note||'')}</textarea></label>${t&&!t.doneAt?`<div class="row" style="flex-wrap:wrap"><button type="button" class="btn ghost sm" data-a="ft-task" data-id="${t.id}">${ic('timer')} Focus on this task</button>${aiOn()?`<button type="button" class="btn ghost sm" data-a="ai-tb" data-id="${t.id}">✦ Break it down</button>`:''}</div><div id="tbd"></div>`:''}`,
  ()=>{const title=fv('f1');if(!title){toast('Write the task');return false}put({...(t||{id:uid('t'),kind:'task',created:today(),order:nextOrder(tasks()),doneAt:null}),title,q:fv('f2'),due:fv('f3'),note:fv('f4')})},t?()=>remove(t.id):null);
 }
 function exSheet(x){
@@ -1380,8 +1404,8 @@ function journalSheet(j){
  <div><div class="mu sm" style="font-weight:600;margin-bottom:5px">Mood</div><div class="mood" id="mood">${[1,2,3,4,5].map(m=>`<button type="button" data-m="${m}" class="${m===mood?'on':''}">${m}</button>`).join('')}</div></div>
  <label class="f">Tags (comma separated)<input id="f4" value="${esc((e.tags||[]).join(', '))}" placeholder="study, gym"></label>
  <label class="row" style="font-weight:600"><input type="checkbox" id="f6" style="width:22px;height:22px"${e.personal?' checked':''}> Personal: never shared with AI</label>
- <label class="row" style="font-weight:600"><input type="checkbox" id="f5" style="width:22px;height:22px"${e.pin?' checked':''}> Pin this entry</label>`,
- ()=>{const text=$('#f3').value;if(!text.trim()){toast('Write something first');return false}put({...(j||{id:uid('j'),kind:'jr'}),date:fv('f1')||today(),title:fv('f2'),text,mood,tags:fv('f4').split(',').map(s=>s.trim()).filter(Boolean),pin:$('#f5').checked,personal:$('#f6').checked})},j?()=>remove(j.id):null);
+ <label class="row" style="font-weight:600"><input type="checkbox" id="f5" style="width:22px;height:22px"${e.pin?' checked':''}> Pin this entry</label>${aiOn()?`<div id="jai" class="nmtb"${e.ai?'':' hidden'} data-v="${esc(e.ai||'')}">${e.ai?`<b>${esc(S().bName||'Nova')}</b><br>${esc(e.ai)}`:''}</div><button type="button" class="btn ghost sm" data-a="ai-jr" style="justify-self:start">✦ Reflect with ${esc(S().bName||'Nova')}</button><p class="mu sm" style="margin:-6px 0 0">Not available for entries marked personal.</p>`:''}`,
+ ()=>{const text=$('#f3').value;if(!text.trim()){toast('Write something first');return false}put({...(j||{id:uid('j'),kind:'jr'}),date:fv('f1')||today(),title:fv('f2'),text,mood,tags:fv('f4').split(',').map(s=>s.trim()).filter(Boolean),pin:$('#f5').checked,personal:$('#f6').checked,ai:$('#f6').checked?'':($('#jai')?.dataset.v||'')})},j?()=>remove(j.id):null);
  $('#mood').addEventListener('click',ev=>{const b=ev.target.closest('[data-m]');if(!b)return;mood=+b.dataset.m===mood?0:+b.dataset.m;$('#mood').querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.m===mood))});
 }
 function runSheet(r){
@@ -1448,8 +1472,8 @@ document.addEventListener('click',async e=>{
  case 'bd-ren':{const n=S().bName||'Nova';sheet('Name your buddy',`<label class="f">Name<input id="f1" autofocus value="${esc(n)}" maxlength="20"></label><div class="chips" style="flex-wrap:wrap">${['Nova','Sage','Echo','Kiran','Mitra','Orbit'].map(x=>`<button type="button" class="chip" data-a="bd-renpick" data-id="${x}">${x}</button>`).join('')}</div>`,()=>{const v=fv('f1');if(!v)return false;setS({bName:v})});break}
  case 'bd-renpick':{const f=$('#f1');if(f)f.value=id;break}
  case 'bd-open':BD.cur=id;BD.mob='chat';render();break;
- case 'bd-new':{const c={id:uid('c'),title:'New chat',mode:bdChat().mode,when:'Today',msgs:[{r:'b',t:({coach:'What would you like to work on?',listen:'I am listening. How are you, really?',study:'What shall we study? I can quiz you from any notebook.',plan:'Tell me what is on your plate and I will put it in order.'})[bdChat().mode]}]};BD.chats.unshift(c);BD.cur=c.id;BD.mob='chat';render();setTimeout(()=>$('#bdtxt')?.focus(),50);break}
- case 'bd-mode':bdChat().mode=id;render();break;
+ case 'bd-new':{const c={id:uid('c'),...(BD.real?{kind:'chat',created:Date.now()}:{when:'Today'}),title:'New chat',mode:bdChat().mode,msgs:[{r:'b',t:({coach:'What would you like to work on?',listen:'I am listening. How are you, really?',study:'What shall we study? I can quiz you from any notebook.',plan:'Tell me what is on your plate and I will put it in order.'})[bdChat().mode]}]};BD.chats.unshift(c);BD.cur=c.id;BD.mob='chat';bdSave(c);render();setTimeout(()=>$('#bdtxt')?.focus(),50);break}
+ case 'bd-mode':{const c=bdChat();c.mode=id;bdSave(c);render();break}
  case 'bd-tab':BD.tab=id;render();break;
  case 'bd-mob':BD.mob=id;render();break;
  case 'bd-sugg':bdSend(id);break;
@@ -1457,15 +1481,24 @@ document.addEventListener('click',async e=>{
  case 'bd-ctxadd':if(!BD.ctxSel.includes(id))BD.ctxSel.push(id);BD.ctx=false;render();break;
  case 'bd-ctxrm':BD.ctxSel.splice(+id,1);render();break;
  case 'bd-nb':BD.nb=id;render();break;
- case 'bd-ok':case 'bd-no':{for(const[,c] of bdAll(['act','steps','rem']))if(c.id===id){c.state=a==='bd-ok'?'ok':'no';if(a==='bd-ok'&&c.k==='steps'){c.items.forEach((x,i)=>put({id:uid('t'),kind:'task',title:x,q:'plan',created:t,order:nextOrder(tasks())+i,doneAt:null},1));toast(c.items.length+' tasks added')}else if(a==='bd-ok')toast(c.k==='rem'?'Reminder allowed':'Approved · with AI connected this updates your habit')}render();break}
- case 'bd-remoff':for(const[,c] of bdAll(['rem']))if(c.id===id)c.state='no';toast('Reminder stopped');render();break;
- case 'bd-quiz':{const [qid,i]=id.split(':');for(const ch of BD.chats)for(const m of ch.msgs)if(m.c?.id===qid)m.c.pick=+i;render();break}
- case 'bd-memrm':{const m=[...(S().bMem||['Starting on 1 January','Studies best in the morning','Motivated by streaks, dislikes guilt-trips','Goal: run 10K by March'])];m.splice(+id,1);setS({bMem:m});break}
+ case 'bd-ok':case 'bd-no':{for(const[ch,c] of bdAll(['act','steps','rem']))if(c.id===id){c.state=a==='bd-ok'?'ok':'no';bdSave(ch);if(BD.real&&c.k==='rem'&&a==='bd-ok'){put({id:c.id,kind:'airem',text:c.text,time:c.time,repeat:c.repeat,date:c.date||'',on:true,created:t},1);notifSoon();toast(NATIVE?'Reminder set':'Reminder set · it arrives on your phone');continue}if(a==='bd-ok'&&c.k==='steps'){c.items.forEach((x,i)=>put({id:uid('t'),kind:'task',title:x,q:'plan',created:t,order:nextOrder(tasks())+i,doneAt:null},1));toast(c.items.length+' tasks added')}else if(a==='bd-ok')toast(c.k==='rem'?'Reminder allowed':'Approved · with AI connected this updates your habit')}render();break}
+ case 'bd-remoff':if(BD.real){const r=get(id);if(r)put({...r,on:false},1);notifSoon()}else for(const[,c] of bdAll(['rem']))if(c.id===id)c.state='no';toast('Reminder stopped');render();break;
+ case 'bd-quiz':{const [qid,i]=id.split(':');for(const ch of BD.chats)for(const m of ch.msgs)if(m.c?.id===qid){m.c.pick=+i;bdSave(ch)}render();break}
+ case 'bd-memrm':{const m=[...memList()];m.splice(+id,1);setS({bMem:m});break}
  case 'bd-q2l':put({id:uid('q'),kind:'quote',text:id,by:'My notes',order:nextOrder(all('quote'))});toast('Added to your quotes');break;
- case 'bd-dump':sheet('Brain dump',`<p class="mu sm" style="margin:0">Write anything: what you learned, ideas, thoughts on psychology, skills, study. Once AI is connected, ${esc(S().bName||'Nova')} summarises it, files it into notebooks and pulls out quotes.</p><textarea id="f1" autofocus style="min-height:220px" placeholder="Today I read about…"></textarea>`,()=>{const v=$('#f1').value.trim();if(!v)return false;BD.notes.unshift({nb:'Unsorted',title:v.split('\n')[0].slice(0,40),sum:v.slice(0,220),pts:[],q:''});BD.tab='notes';BD.nb='';toast('Saved · sorting starts once AI is connected')},null,'Save dump');break;
+ case 'bd-dump':sheet('Brain dump',`<p class="mu sm" style="margin:0">Write anything: what you learned, ideas, thoughts on psychology, skills, study. ${aiOn()?`${esc(S().bName||'Nova')} summarises it, files it into notebooks and pulls out quotes.`:`Once AI is connected, ${esc(S().bName||'Nova')} summarises it, files it into notebooks and pulls out quotes.`}</p><textarea id="f1" autofocus style="min-height:220px" placeholder="Today I read about…"></textarea>`,()=>{const v=$('#f1').value.trim();if(!v)return false;if(BD.real){aiDump(v);return}BD.notes.unshift({nb:'Unsorted',title:v.split('\n')[0].slice(0,40),sum:v.slice(0,220),pts:[],q:''});BD.tab='notes';BD.nb='';toast('Saved · sorting starts once AI is connected')},null,aiOn()?'Sort it for me':'Save dump');break;
  case 'notif-test':{try{await PL('LocalNotifications').schedule({notifications:[{id:7,title:S().qHeader||'Keep going',body:'This is how your reminders will look.',schedule:{at:new Date(Date.now()+3000)},extra:{view:'home'}}]});toast('Test arrives in 3 seconds')}catch(_){toast('Could not send a test')}break}
- case 'g-signin':toast('Google sign-in and sync arrive in the next update');break;
- case 'ai-connect':toast('AI features arrive in a later update');break;
+ case 'g-signin':gSignIn();break;
+ case 'g-sync':gTok&&Date.now()<gExp?syncNow():gToken(true).then(()=>syncNow()).catch(e=>{setSync(e.code==='NEEDS_TAP'?'tap':'error');toast(e.code==='DENIED'?'Google did not allow access':'Could not sync now')});toast('Syncing…');break;
+ case 'g-signout':gSignOut();break;
+ case 'ai-off':lsSet(AIK,null);BD.cur='c1';toast('AI disconnected on this device');if(st.view==='buddy'&&!S().aiPreview)go('prefs');else render();break;
+ case 'ai-reflect':aiReflect(id,el);break;
+ case 'ai-jr':aiJournal(el);break;
+ case 'ai-tb':aiBreak(id,el);break;
+ case 'ai-tbadd':{const items=[...document.querySelectorAll('#tbd input:checked')].map(x=>x.value);if(!items.length){toast('Pick at least one step');break}const p=get(id);items.forEach((x,i)=>put({id:uid('t'),kind:'task',title:x,q:p?.q||'plan',created:t,order:nextOrder(tasks())+i,doneAt:null},1));closeSheet();render();toast(items.length+' tasks added');break}
+ case 'ai-quotes':aiQuotes(el);break;
+ case 'ai-qadd':put({id:uid('q'),kind:'quote',text:el.dataset.t,by:el.dataset.b||'',order:nextOrder(all('quote'))},1);el.disabled=true;el.textContent='Added';toast('Added to your quotes');break;
+ case 'ai-ins':aiInsight(id,el);break;
  case 'ai-cap':setS({aiCap:+id});break;
  case 'intro-local':st.introLocal=1;toast('Using this device only · sign in later in Settings');renderIntro();break;
  case 'h-skip':{const L=hlog(t),on=!L.s?.[id];put({...L,s:{...(L.s||{}),[id]:on}});toast(on?'Skipped for today · streak safe':'Skip removed');break}
@@ -1522,6 +1555,7 @@ document.addEventListener('change',e=>{
  if(el.dataset.c==='ft-break'){const m=Math.max(1,Math.min(60,Math.round(num(el.value))||5));setS({breakMin:m});if(FT.mode==='break'&&!FT.on)ftReset('break');openFocus()}
  if(el.dataset.c==='ft-what'){FT.task=el.value.trim();ftSave()}
  if(el.dataset.c==='blk'){const h=new Set(S().hidden||[]);el.checked?h.delete(el.dataset.id):h.add(el.dataset.id);st.advOpen=1;setS({hidden:[...h]});return}
+ if(el.dataset.c==='g-backup'){setS({backup:el.checked});toast(el.checked?'Daily backup on':'Daily backup off');return}
  if(el.dataset.c==='ai-prev'){setS({aiPreview:el.checked});if(el.checked)toast('AI Buddy added to the menu');return}
  if(el.dataset.c==='notif'){(async()=>{const LN=PL('LocalNotifications');if(el.checked){let ok=false;try{const r=await LN.requestPermissions();ok=r.display==='granted'}catch(e){}if(!ok){el.checked=false;toast('Allow notifications for Northstar in phone settings');return}setS({notif:true});notifSchedule();toast('Notifications on')}else{setS({notif:false});notifSchedule();toast('Notifications off')}})();return}
  if(el.dataset.c==='s-set'){const k=el.dataset.id;setS({[k]:k==='qEvery'?Math.max(5,num(el.value)||30):el.value.trim()})}
@@ -1531,8 +1565,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.targe
 document.addEventListener('focusout',e=>{const el=e.target;if(el.dataset?.c==='h-val'){const L=hlog(today());if(String(L.v?.[el.dataset.id]??'')!==el.value.trim())setLog(el.dataset.id,el.value.trim())}});
 document.addEventListener('input',e=>{if(e.target.id==='jsearch'){st.jq=e.target.value;render()}if(e.target.id==='bdq'){BD.q=e.target.value;const p=e.target.selectionStart;render();const x=$('#bdq');x.focus();try{x.setSelectionRange(p,p)}catch(_){}}if(e.target.id==='bdtxt'){e.target.style.height='auto';e.target.style.height=Math.min(140,e.target.scrollHeight)+'px'}if(e.target.id==='blkq'){st.blkq=e.target.value;$('#blkl').innerHTML=blockList()}if(e.target.id==='blksec'){st.blksec=e.target.value;$('#blkl').innerHTML=blockList()}});
 document.addEventListener('submit',e=>{
+ if(e.target.id==='aikf'){e.preventDefault();aiConnect(fv('aikey'));return}
  if(e.target.id==='bdform'){e.preventDefault();const v=$('#bdtxt').value;bdSend(v);return}
- if(e.target.id==='memf'){e.preventDefault();const v=fv('memin');if(!v)return;document.activeElement?.blur();setS({bMem:[...(S().bMem||['Starting on 1 January','Studies best in the morning','Motivated by streaks, dislikes guilt-trips','Goal: run 10K by March']),v]});return}
+ if(e.target.id==='memf'){e.preventDefault();const v=fv('memin');if(!v)return;document.activeElement?.blur();setS({bMem:[...memList(),v]});return}
  if(e.target.id==='wform'){e.preventDefault();const v=num(fv('wml'));document.activeElement?.blur();if(v)addWater(v);return}
  if(e.target.id==='bwform'){e.preventDefault();const kg=num(fv('bwkg'));document.activeElement?.blur();if(!kg){toast('Enter your weight');return}put({id:'bw-'+today(),kind:'weight',date:today(),kg});toast('Weight saved');return}
  if(e.target.id==='gadd'){e.preventDefault();const ti=fv('gtitle'),tg=fv('gtag');if(!ti)return;st.gtag=tg;document.activeElement?.blur();put({id:uid('g'),kind:'goal',title:ti,tag:tg,created:today(),done:null,order:nextOrder(goals())});setTimeout(()=>$('#gtitle')?.focus(),0);return}if(e.target.id==='qadd'){e.preventDefault();const v=fv('qtitle');if(!v)return;document.activeElement?.blur();const id=uid('t');put({id,kind:'task',title:v,q:st.tf!=='all'?st.tf:'plan',created:today(),order:nextOrder(tasks()),doneAt:null});setTimeout(()=>$('#qtitle')?.focus(),0)}});
@@ -1568,15 +1603,236 @@ async function notifSchedule(){if(!NATIVE||!loaded)return;const LN=PL('LocalNoti
    for(let m=w0;m<w1;m+=Math.max(5,+s.qEvery||30)){if(Math.abs(m-tk)<5)continue;const at=new Date(base);at.setMinutes(m);add(at,s.qHeader||'Keep going',quotes[qn++%quotes.length],{view:'home'})}
    if(pt.length){const at=new Date(base);at.setMinutes(tk);add(at,`${pt.length} task${pt.length>1?'s':''} waiting`,pt.slice(0,3).map(x=>x.title).join(' · ')+(pt.length>3?' …':''),{view:'tasks'})}
    if(!preStart(k)){const di=new Date(base);di.setHours(21,0,0,0);add(di,'Your day so far',dd===0?dailyLine():'Open Northstar to see how today went.',{view:'progress',ins:'d'})}
+   for(const r of all('airem')){if(!r.on)continue;const dw=base.getDay();if(r.repeat==='once'?r.date!==k:r.repeat==='weekdays'?(dw===0||dw===6):r.repeat==='weekends'?(dw>0&&dw<6):false)continue;const at=new Date(base);at.setMinutes(hm(r.time));add(at,s.bName||'Nova',r.text,{view:'home'})}
    if(base.getDay()===0&&!preStart(k)){const wa=new Date(base);wa.setHours(9,0,0,0);const f=fourthSunday(k);add(wa,f?'Your four-week review is ready':'Your weekly review is ready',f?'Four weeks of progress, patterns and feedback.':'Look back on last week and choose one focus.',{view:'progress',ins:f?'m':'w'})}}
   if(list.length)await LN.schedule({notifications:list.slice(0,400)});
  }catch(e){console.warn('notifications',e)}}
 const notifSoon=()=>{if(!NATIVE)return;clearTimeout(nsT);nsT=setTimeout(notifSchedule,4000)};
 async function nativeSetup(){if(!NATIVE)return;const App=PL('App'),LN=PL('LocalNotifications');
  App?.addListener('backButton',()=>{if($('#sheet').classList.contains('on')){closeSheet();return}if(!$('#focus').hidden){$('#focus').hidden=true;ftPaint();return}if(!$('#cele').hidden){$('#cele').hidden=true;return}if(st.view!=='home'){go('home');return}App.exitApp()});
- App?.addListener('appStateChange',({isActive})=>{if(isActive){render();notifSchedule()}else{clearTimeout(saveT);persist()}});
+ App?.addListener('appStateChange',({isActive})=>{if(isActive){render();notifSchedule();if(Date.now()-lastSync>60000)syncNow()}else{clearTimeout(saveT);persist()}});
  LN?.addListener('localNotificationActionPerformed',a=>{const x=a.notification?.extra||{};if(x.ins)st.ins=x.ins;if(x.view)go(x.view)});
  notifSchedule()}
+
+/* ---------- Google sign-in + sync to the user's own Google Drive ---------- */
+const CFG=window.NS_CONFIG||{},GSCOPE='https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file',SYNCF='northstar-sync.json',BKF='Northstar backups';
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const DEV=lsGet('northstar.dev',null)||(()=>{const d=Math.random().toString(36).slice(2,8);lsSet('northstar.dev',d);return d})();
+let acct=lsGet('northstar.account',null),gTok=null,gExp=0,lastSync=lsGet('northstar.lastSync',0),syncBusy=false,syncAgain=false,syncT=null,tapT=0;
+const saveAcct=()=>lsSet('northstar.account',acct);
+const gErr=(code,msg)=>Object.assign(new Error(msg||code),{code});
+function gisLoad(){if(window.google?.accounts?.oauth2)return Promise.resolve();if(gisLoad.p)return gisLoad.p;
+ return gisLoad.p=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>res();sc.onerror=()=>{gisLoad.p=null;sc.remove();rej(gErr('NET'))};document.head.appendChild(sc)})}
+function gisAsk(fresh){return new Promise((res,rej)=>{
+ const c=google.accounts.oauth2.initTokenClient({client_id:CFG.googleWebClientId,scope:GSCOPE,prompt:fresh?'select_account':'',hint:(!fresh&&acct?.email)||undefined,
+  callback:r=>r&&r.access_token?res(r):rej(gErr('DENIED',r?.error)),
+  error_callback:e=>rej(gErr(e?.type==='popup_failed_to_open'?'NEEDS_TAP':'DENIED',e?.type))});
+ c.requestAccessToken()})}
+/* Returns a Google access token. On the laptop a new one needs a click (Google opens a small window). */
+function gToken(interactive,fresh){
+ if(gTok&&Date.now()<gExp-60000)return Promise.resolve(gTok);
+ if(NATIVE){const P=PL('GoogleAuth');if(!P)return Promise.reject(gErr('SETUP'));
+  return P.authorize({interactive:!!interactive}).then(r=>{gTok=r.accessToken;gExp=Date.now()+50*60000;return gTok},e=>{const c=String(e?.code||'')+' '+String(e?.message||e);
+   throw gErr(/NEEDS_UI/.test(c)?'NEEDS_TAP':/CANCEL/i.test(c)?'DENIED':/ERR_10\b|DEVELOPER/i.test(c)?'SETUP':'ERR',c)})}
+ if(!CFG.googleWebClientId)return Promise.reject(gErr('SETUP'));
+ if(!interactive||!window.google?.accounts?.oauth2)return Promise.reject(gErr('NEEDS_TAP'));
+ return gisAsk(fresh).then(r=>{gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;return gTok})}
+async function gApi(path,opt={},retry=true){
+ const t=await gToken(false);
+ const r=await fetch((path.startsWith('http')?'':'https://www.googleapis.com')+path,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
+ if(r.status===401&&retry){gTok=null;gExp=0;if(NATIVE){try{await PL('GoogleAuth').clearToken({token:t})}catch(e){}}return gApi(path,opt,false)}
+ if(!r.ok)throw Object.assign(gErr(r.status===401?'NEEDS_TAP':'ERR','Drive '+r.status),{status:r.status});
+ return r}
+async function gUpload(meta,body){const b='nsb'+Date.now().toString(36);
+ const data=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`;
+ return (await gApi('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:data})).json()}
+async function syncFileId(){if(acct.fid)return acct.fid;
+ const q=encodeURIComponent(`name='${SYNCF}' and trashed=false`);
+ const r=await (await gApi(`/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=5`)).json();
+ if(r.files?.[0]){acct.fid=r.files[0].id;saveAcct()}return acct.fid||null}
+function push(){if(!acct)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),5000)}
+async function syncNow(){
+ if(!acct||!loaded)return;
+ if(!navigator.onLine){setSync('offline');return}
+ if(syncBusy){syncAgain=true;return}syncBusy=true;setSync('syncing');
+ try{
+  let fid=await syncFileId(),rem=null;
+  if(fid){try{rem=await (await gApi(`/drive/v3/files/${fid}?alt=media`)).json()}catch(e){if(e.status===404){acct.fid=null;saveAcct();fid=await syncFileId();if(fid)rem=await (await gApi(`/drive/v3/files/${fid}?alt=media`)).json()}else throw e}}
+  let changed=0;const rr=rem&&rem.R?((rem.v||0)<DATA_V?migrate({v:rem.v||0,R:rem.R}).R:rem.R):{};
+  if(!acct.first&&rr.settings&&R.settings){R.settings={...R.settings,...rr.settings,u:Date.now()};changed++}
+  for(const id in rr){const r=rr[id],l=R[id];if(r&&r.id&&r.kind&&(!l||(r.u||0)>(l.u||0))){R[id]=r;changed++}}
+  const up=!rem||Object.keys(R).some(id=>!rr[id]||(R[id].u||0)>(rr[id].u||0));
+  if(changed){VER++;await persist();render();notifSoon()}
+  if(up){const body=JSON.stringify({v:DATA_V,app:APP_VERSION,saved:new Date().toISOString(),dev:DEV,R});
+   if(fid)await gApi(`/upload/drive/v3/files/${fid}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+   else{const r=await gUpload({name:SYNCF,parents:['appDataFolder']},body);acct.fid=r.id}}
+  if(!acct.first){acct.first=today()}saveAcct();
+  pending.clear();lastSync=Date.now();lsSet('northstar.lastSync',lastSync);setSync('synced');
+  backupDaily().catch(e=>console.warn('backup',e));
+ }catch(e){console.warn('sync',e);setSync(e.code==='NEEDS_TAP'?'tap':e.code==='SETUP'?'setup':navigator.onLine?'error':'offline')}
+ finally{syncBusy=false;if(syncAgain){syncAgain=false;setTimeout(()=>syncNow(),400)}}}
+async function backupDaily(depth=0){
+ if(!acct||S().backup===false||depth>1)return;const t=today();if(acct.lastBk===t)return;
+ let folder=acct.bkf;
+ if(folder){try{const fm=await (await gApi(`/drive/v3/files/${folder}?fields=id,trashed`)).json();if(fm.trashed)folder=null}catch(e){if(e.status===404)folder=null;else throw e}}
+ if(!folder){const q=encodeURIComponent(`name='${BKF}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  folder=(await (await gApi(`/drive/v3/files?q=${q}&fields=files(id)&pageSize=5`)).json()).files?.[0]?.id;
+  if(!folder)folder=(await (await gApi('/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:BKF,mimeType:'application/vnd.google-apps.folder'})})).json()).id;
+  acct.bkf=folder;saveAcct()}
+ const name=`Northstar backup ${t}.json`,q=encodeURIComponent(`'${folder}' in parents and trashed=false`);
+ const list=(await (await gApi(`/drive/v3/files?q=${q}&fields=files(id,name,createdTime)&orderBy=createdTime%20desc&pageSize=100`)).json()).files||[];
+ if(!list.some(f=>f.name===name)){await gUpload({name,parents:[folder],mimeType:'application/json'},backup());list.unshift({name})}
+ for(const f of list.slice(30))if(f.id)await gApi(`/drive/v3/files/${f.id}`,{method:'DELETE'}).catch(()=>{});
+ acct.lastBk=t;saveAcct();if(st.view==='prefs')render()}
+function gSignIn(){
+ if(!NATIVE&&!CFG.googleWebClientId){toast('Google sign-in is not switched on for this app yet');return}
+ if(!navigator.onLine){toast('Connect to the internet to sign in');return}
+ if(!NATIVE&&!window.google?.accounts?.oauth2){toast('Getting Google ready… tap Sign in again');gisLoad().catch(()=>toast('Could not reach Google'));return}
+ gTok=null;gExp=0;
+ gToken(true,true).then(async()=>{
+  const u=(await (await gApi('/drive/v3/about?fields=user(displayName,emailAddress)')).json()).user||{};
+  acct={email:u.emailAddress||'',name:u.displayName||'',since:today()};saveAcct();
+  toast('Signed in · syncing your data');render();syncNow()
+ }).catch(e=>toast(e.code==='DENIED'?'Sign-in cancelled':e.code==='SETUP'?'Google sign-in is not set up for this app yet':'Could not sign in. Try again.'))}
+function gSignOut(){const t=gTok;acct=null;saveAcct();gTok=null;gExp=0;lastSync=0;lsSet('northstar.lastSync',null);setSync('local');
+ if(t&&NATIVE)PL('GoogleAuth')?.clearToken({token:t}).catch(()=>{});
+ render();toast('Signed out · your data stays on this device')}
+function cloudBoot(){
+ if(!NATIVE&&CFG.googleWebClientId&&navigator.onLine&&acct)gisLoad().catch(()=>{});
+ if(acct)syncNow();
+ addEventListener('online',()=>{if(acct)syncNow()});
+ addEventListener('offline',()=>{if(acct)setSync('offline')});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&acct&&Date.now()-lastSync>60000)syncNow()});
+ setInterval(()=>{if(acct&&!document.hidden)syncNow()},5*60000);
+ // Laptop: when Google needs a fresh sign-in, the next click renews it (a popup needs a click).
+ document.addEventListener('click',e=>{if(NATIVE||!acct||sync!=='tap'||!window.google?.accounts?.oauth2||Date.now()-tapT<10*60000)return;if(e.target.closest?.('input,textarea,select,#sheet'))return;tapT=Date.now();gToken(true).then(()=>syncNow()).catch(()=>{})},true)}
+
+/* ---------- AI (optional): Claude Haiku 5.5 with the user's own key ---------- */
+const AI_MODEL='claude-haiku-5-5',INR=95,AIK='northstar.aikey';
+const AI_CATS={chat:'Buddy chats',reflect:'Reflections & insights',journal:'Journal companion',notes:'Notes & brain dumps',tasks:'Task breakdowns',quotes:'Quotes',search:'Skills (web search)'};
+const aiKey=()=>lsGet(AIK,'')||'';
+const aiOn=()=>!!aiKey();
+const ym0=()=>today().slice(0,7);
+const aiSpent=(m=ym0())=>all('aiuse').filter(x=>x.month===m).reduce((a,x)=>a+(x.total||0),0);
+const aiCap=()=>S().aiCap||40;
+const rs=v=>'₹'+(v<10?(+v||0).toFixed(2):v.toFixed(1));
+function aiLog(cat,inr){const id='aiu-'+ym0()+'-'+DEV,r=get(id)||{id,kind:'aiuse',month:ym0(),dev:DEV,total:0,cats:{}};put({...r,total:(r.total||0)+inr,cats:{...(r.cats||{}),[cat]:((r.cats||{})[cat]||0)+inr}},1)}
+const aiHeaders=k=>({'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'});
+async function ai({system,messages,max=700,cat='chat',tools,search,choice}){
+ const key=aiKey();if(!key)throw gErr('NOKEY','Connect AI in Settings first.');
+ if(!navigator.onLine)throw gErr('OFF','You are offline. AI needs internet; everything else still works.');
+ if(aiSpent()>=aiCap())throw gErr('CAP',`This month's AI limit (₹${aiCap()}) is used up. It resets on the 1st, or raise it in Settings.`);
+ const tl=[...(tools||[])];if(search)tl.push({type:'web_search_20250305',name:'web_search',max_uses:2});
+ const body={model:AI_MODEL,max_tokens:max,system,messages};if(tl.length)body.tools=tl;if(choice)body.tool_choice=choice;
+ let r;try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:aiHeaders(key),body:JSON.stringify(body)})}catch(e){throw gErr('NET','Could not reach Claude. Check your internet and try again.')}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){const m=j?.error?.message||'';throw gErr('API',r.status===401?'Your API key was not accepted. Check it in Settings → AI features.':/credit|balance|billing/i.test(m)?'Your Claude credit has run out. Add credit in the Claude Console.':r.status===429?'Claude is busy. Try again in a minute.':r.status>=500?'Claude is having trouble right now. Try again shortly.':'AI error: '+(m||r.status))}
+ const u=j.usage||{},inTok=(u.input_tokens||0)+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0),big=inTok>100000;
+ const usd=(u.input_tokens||0)*(big?.5:.1)/1e6+(u.cache_creation_input_tokens||0)*(big?.625:.125)/1e6+(u.cache_read_input_tokens||0)*(big?.05:.01)/1e6+(u.output_tokens||0)*(big?2.5:.5)/1e6+(u.server_tool_use?.web_search_requests||0)*.01;
+ const inr=usd*INR;aiLog((u.server_tool_use?.web_search_requests?'search':cat),inr);
+ const c=j.content||[];
+ return {text:c.filter(b=>b.type==='text').map(b=>b.text).join('').trim(),tools:c.filter(b=>b.type==='tool_use'),cost:inr}}
+async function aiConnect(k){k=(k||'').trim();if(!/^sk-ant-/.test(k)){toast('That does not look like a Claude API key (it starts with sk-ant-)');return}
+ if(!navigator.onLine){toast('Connect to the internet to check the key');return}
+ toast('Checking your key…');let ok=null;
+ try{const r=await fetch('https://api.anthropic.com/v1/models?limit=1',{headers:aiHeaders(k)});ok=r.ok?true:(r.status===401||r.status===403)?false:null}catch(e){}
+ if(ok===null){try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:aiHeaders(k),body:JSON.stringify({model:AI_MODEL,max_tokens:1,messages:[{role:'user',content:'hi'}]})});ok=r.ok||(r.status!==401&&r.status!==403&&r.status!==400?null:r.status===400?true:false)}catch(e){toast('Could not reach Claude. Check your internet.');return}}
+ if(ok===false){toast('That key was not accepted. Copy it again from the Claude Console.');return}
+ lsSet(AIK,k);document.activeElement?.blur?.();BD.cur='';toast(`Connected · ${S().bName||'Nova'} is ready in the menu`);render()}
+const nameB=()=>S().bName||'Nova';
+function aiContext(){const t=today(),s=S(),L=[];
+ L.push(`Today: ${DOW[parseK(t).getDay()]} ${t}. User's name: ${s.name||'not given'}.${startK()&&!s.startLater?' Tracking started '+startK()+'.':''} Weeks start on Sunday.`);
+ const hs=habits();if(hs.length){L.push('HABITS (name · done/possible in last 14 days · current streak):');for(const h of hs){const r=rate(h,addDays(t,-13),t);L.push(`- ${h.name} · ${r.f}/${r.a} · streak ${streak(h)}${isPaused(h)?' · paused':''}`)}
+  const d=[];for(let i=13;i>=0;i--){const k=addDays(t,-i),p=dayPct(k);d.push(`${k.slice(5)} ${p==null?'–':Math.round(p)+'%'}`)}L.push('Daily habit completion: '+d.join(', '))}
+ const pt=pendingTasks();if(pt.length)L.push('OPEN TASKS: '+pt.slice(0,25).map(x=>`${x.title} [${QS[x.q]?.[0]||x.q}${x.due?', due '+x.due:''}, added ${x.created}]`).join('; '));
+ const dn=tasks().filter(x=>x.doneAt&&x.doneAt>=addDays(t,-7));if(dn.length)L.push('TASKS DONE (last 7 days): '+dn.slice(0,15).map(x=>x.title).join('; '));
+ const g=goals();if(g.length)L.push('GOALS: '+g.slice(0,25).map(x=>`${x.title}${x.tag?' #'+x.tag:''}${x.done?' (done)':''}`).join('; '));
+ const rn=runs().slice(0,6);if(rn.length)L.push('RECENT RUNS: '+rn.map(r=>`${r.date} ${r.dist} km ${r.type||''}`).join('; '));
+ const bw=all('weight').sort((a,b)=>b.date.localeCompare(a.date))[0];if(bw)L.push(`Body weight ${bw.kg} kg on ${bw.date}${s.height?', height '+s.height+' cm':''}`);
+ const n=nutr(t);L.push(`Today: ${Math.round(n.cal)}/${s.cal} kcal, protein ${Math.round(n.pro)}/${s.pro} g, water ${num(get('wa-'+t)?.ml)}/${s.waterGoal} ml`);
+ const jr=all('jr').filter(j=>!j.personal).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);if(jr.length)L.push('JOURNAL (recent entries the user allows you to read):\n'+jr.map(j=>`${j.date}${j.title?' · '+j.title:''}${j.mood?' · mood '+j.mood+'/5':''}: ${(j.text||'').slice(0,500)}`).join('\n'));
+ const nt=all('note');if(nt.length)L.push('NOTES: '+nt.slice(0,30).map(x=>`[${x.nb}] ${x.title}: ${(x.sum||'').slice(0,140)}`).join(' | '));
+ const mem=S().bMem||[];if(mem.length)L.push('REMEMBER ABOUT THE USER: '+mem.join('; '));
+ return L.join('\n')}
+function aiLang(){const l=S().bLang||'Auto';return /^Auto/.test(l)?'Reply in the same style the user writes: English, or Hinglish (Hindi in Latin letters mixed with English) if they write that way.':l==='Hinglish'?'Reply in Hinglish (Hindi written in Latin letters, mixed with English).':'Reply in English.'}
+const MODE_TXT={coach:'Give clear, practical advice and small plans grounded in the data. Encourage; never guilt-trip.',listen:'Mainly listen and reflect feelings back. No advice or fixing unless asked. Short, warm replies.',study:'Help them learn: explain simply, use the quiz tool to test them, build on their notes.',plan:'Turn what they say into a realistic order of steps; use propose_tasks for task lists.'};
+function aiSystem(mode,extra=''){const s=S();
+ return `You are ${nameB()}, a warm, honest personal-growth buddy inside Northstar, the user's habit and life tracker app. Mode: ${MODES[mode]?.[0]||'Coach'}. ${MODE_TXT[mode]||MODE_TXT.coach}
+${aiLang()} Keep replies short (under 120 words unless asked for more), plain text without markdown headings. Use the user's data when it helps and quote real numbers. Never invent data.
+Tools: propose_tasks to suggest tasks (the user approves them). propose_reminder ONLY when the user explicitly asks to be reminded or notified; times must be between ${s.winStart||'06:00'} and ${s.winEnd||'21:00'}. save_note when they share something worth keeping (learning, ideas). remember for lasting facts about them. quiz in study mode. Search the web only when they ask about skills, courses, resources or current information.
+If the user seems in crisis or mentions self-harm, respond with care and encourage them to talk to someone they trust or call Tele-MANAS on 14416 (India, free, 24×7).${extra}
+
+USER DATA
+${aiContext()}`}
+const AI_TOOLS=[
+ {name:'propose_tasks',description:'Suggest tasks for the user to approve, e.g. a breakdown or plan.',input_schema:{type:'object',properties:{title:{type:'string'},items:{type:'array',items:{type:'string'},maxItems:10}},required:['title','items']}},
+ {name:'propose_reminder',description:'Propose a phone reminder. Only when the user explicitly asked to be reminded or notified.',input_schema:{type:'object',properties:{text:{type:'string',description:'Short, kind notification text'},time:{type:'string',description:'24-hour HH:MM'},repeat:{type:'string',enum:['once','daily','weekdays','weekends']},date:{type:'string',description:'YYYY-MM-DD, only for once'}},required:['text','time','repeat']}},
+ {name:'save_note',description:'Save a note into one of the user\'s notebooks.',input_schema:{type:'object',properties:{notebook:{type:'string',description:'Short notebook name such as Psychology, Skills, Study, Ideas'},title:{type:'string'},summary:{type:'string'},points:{type:'array',items:{type:'string'},maxItems:6},quote:{type:'string',description:'A short memorable line from the content, or empty'}},required:['notebook','title','summary']}},
+ {name:'remember',description:'Remember a lasting fact or preference about the user.',input_schema:{type:'object',properties:{fact:{type:'string'}},required:['fact']}},
+ {name:'quiz',description:'Ask the user one multiple-choice question.',input_schema:{type:'object',properties:{question:{type:'string'},options:{type:'array',items:{type:'string'},minItems:2,maxItems:4},answer_index:{type:'integer'},explanation:{type:'string'}},required:['question','options','answer_index','explanation']}}];
+const RPT={once:'Once',daily:'Every day',weekdays:'Weekdays',weekends:'Weekends'};
+const remWhen=r=>`${RPT[r.repeat]||'Every day'}${r.repeat==='once'&&r.date?' ('+short(r.date)+')':''} at ${r.time}`;
+function toolCard(tu){const x=tu.input||{};
+ if(tu.name==='propose_tasks'&&x.items?.length)return {k:'steps',id:uid('s'),title:x.title||'Plan',items:x.items.slice(0,10).map(String),state:'pending'};
+ if(tu.name==='propose_reminder'){const m=String(x.time||'').match(/^(\d{1,2}):(\d{2})$/);if(!m||!x.text)return null;const time=m[1].padStart(2,'0')+':'+m[2],rp=RPT[x.repeat]?x.repeat:'daily';const r={text:String(x.text),time,repeat:rp,date:rp==='once'?(x.date||today()):''};return {k:'rem',id:uid('r'),...r,when:remWhen(r),state:'pending'}}
+ if(tu.name==='save_note'){const n={id:uid('n'),kind:'note',nb:(x.notebook||'Ideas').slice(0,24),title:x.title||'Note',sum:x.summary||'',pts:(x.points||[]).map(String),q:x.quote||''};put(n,1);return {k:'note',id:n.id,title:n.title,nb:n.nb}}
+ if(tu.name==='remember'&&x.fact){setS({bMem:[...memList(),String(x.fact)]});return {k:'mem',text:String(x.fact)}}
+ if(tu.name==='quiz'&&x.options?.length)return {k:'quiz',id:uid('q'),q:x.question,opts:x.options.map(String),ans:x.answer_index|0,exp:x.explanation||'',pick:null};
+ return null}
+function cardText(c){if(!c)return'';
+ if(c.k==='steps')return `\n[I proposed tasks "${c.title}": ${c.items.join('; ')}. User ${c.state==='ok'?'added them':c.state==='no'?'declined':'has not decided'}.]`;
+ if(c.k==='rem')return `\n[I proposed a reminder: "${c.text}", ${c.when}. User ${c.state==='ok'?'allowed it':c.state==='no'?'declined':'has not decided'}.]`;
+ if(c.k==='note')return `\n[I saved a note "${c.title}" in ${c.nb}.]`;
+ if(c.k==='mem')return `\n[I will remember: ${c.text}]`;
+ if(c.k==='quiz')return `\n[Quiz: ${c.q} Options: ${c.opts.join(' / ')}. ${c.pick==null?'Not answered yet.':'User picked "'+c.opts[c.pick]+'" ('+(c.pick===c.ans?'right':'wrong')+').'}]`;
+ return''}
+async function bdSendReal(text){text=(text||'').trim();if(!text||BD.typing)return;const ch=bdChat();if(!ch)return;document.activeElement?.blur?.();
+ const ctx=BD.ctxSel.slice();ch.msgs.push({r:'u',t:text+(ctx.length?'  ['+ctx.join(', ')+']':'')});
+ if(/^(New chat|Say hello)$/.test(ch.title))ch.title=text.slice(0,40);
+ BD.ctxSel=[];BD.ctx=false;BD.typing=true;bdSave(ch);render();
+ try{const msgs=[];for(const m of ch.msgs.filter(m=>!m.err).slice(-16)){const role=m.r==='u'?'user':'assistant',content=((m.t||'')+cardText(m.c)).trim()||'…';if(msgs.length&&msgs[msgs.length-1].role===role)msgs[msgs.length-1].content+='\n'+content;else msgs.push({role,content})}
+  while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+  const search=/skill|course|learn|resource|book|video|youtube|search|latest|news|recommend/i.test(text);
+  const r=await ai({system:aiSystem(ch.mode,ctx.length?'\nThe user pointed you at: '+ctx.join('; '):''),messages:msgs,max:900,cat:'chat',tools:AI_TOOLS,search});
+  const cards=r.tools.map(toolCard).filter(Boolean),out=[];
+  if(r.text||!cards.length)out.push({r:'b',t:r.text||'…'});
+  for(const c of cards)out.push({r:'b',t:'',c});
+  out[0].cost=r.cost;out[0].used='your data';
+  ch.msgs.push(...out);
+ }catch(e){ch.msgs.push({r:'b',t:e.message,err:1})}
+ BD.typing=false;bdSave(ch);render()}
+async function aiDump(text){toast(`${nameB()} is sorting your brain dump…`);
+ try{const r=await ai({system:`You organise a personal brain dump into tidy notes for ${S().name||'the user'}. Call save_note once per distinct topic (1-4 notes). Use short notebook names (Psychology, Skills, Study, Ideas, Health, Work...). Keep the user's meaning; summaries 1-3 sentences; points are short; add a quote only if a line is genuinely memorable. ${aiLang()}`,messages:[{role:'user',content:text}],max:1200,cat:'notes',tools:AI_TOOLS.filter(t=>t.name==='save_note'),choice:{type:'any'}});
+  const n=r.tools.map(toolCard).filter(Boolean).length;BD.tab='notes';BD.nb='';BD.mob='side';render();toast(n?`Saved ${n} note${n>1?'s':''} · ${rs(r.cost)}`:'Nothing to save')}
+ catch(e){put({id:uid('n'),kind:'note',nb:'Unsorted',title:text.split('\n')[0].slice(0,40),sum:text,pts:[],q:''});toast(e.message+' Saved unsorted.')}}
+const busy=(el,on,txt)=>{if(!el)return;if(on){el.dataset.t0=el.textContent;el.disabled=true;el.textContent=txt||'Thinking…'}else{el.disabled=false;el.textContent=el.dataset.t0||el.textContent}};
+async function aiReflect(w,el){const e=addDays(w,6),box=$('#airef');busy(el,1);
+ try{const ans=['q1','q2','q3'].map(i=>$('#'+i)?.value.trim()).filter(Boolean).join(' | ');
+  const r=await ai({system:aiSystem('coach',`\nWrite a weekly reflection for ${w} to ${e}: 4-6 sentences. Name what went well with numbers, one pattern worth noticing, and one small, specific focus for next week. Warm and honest, no lists.`),messages:[{role:'user',content:'My answers so far: '+(ans||'(none yet)')+'\nPlease write my weekly reflection.'}],max:500,cat:'reflect'});
+  box.hidden=false;box.dataset.v=r.text;box.innerHTML=`<b>${esc(nameB())}</b> <span class="mu sm">${rs(r.cost)}</span><br>${esc(r.text)}`}
+ catch(x){toast(x.message)}busy(el,0)}
+async function aiJournal(el){if($('#f6')?.checked){toast('This entry is personal, so it is never sent to AI');return}const text=$('#f3')?.value.trim();if(!text){toast('Write something first');return}busy(el,1);
+ try{const r=await ai({system:aiSystem('listen','\nThe user wants a short companion reply to the journal entry below: 2-4 sentences that reflect what they feel, notice one helpful thing, and optionally ask one gentle question. No advice lists.'),messages:[{role:'user',content:text}],max:350,cat:'journal'});
+  const b=$('#jai');b.hidden=false;b.dataset.v=r.text;b.innerHTML=`<b>${esc(nameB())}</b> <span class="mu sm">${rs(r.cost)} · saved with this entry</span><br>${esc(r.text)}`}
+ catch(x){toast(x.message)}busy(el,0)}
+async function aiBreak(id,el){const tk=get(id);if(!tk)return;busy(el,1);
+ try{const r=await ai({system:aiSystem('plan','\nBreak the task below into 3-7 small, concrete next steps. Call propose_tasks once.'),messages:[{role:'user',content:`Task: ${$('#f1')?.value||tk.title}${tk.due?' (due '+tk.due+')':''}${tk.note?'\nNote: '+tk.note:''}`}],max:500,cat:'tasks',tools:AI_TOOLS.filter(t=>t.name==='propose_tasks'),choice:{type:'tool',name:'propose_tasks'}});
+  const c=r.tools.map(toolCard).find(Boolean);if(!c){toast('No steps came back. Try again.');busy(el,0);return}
+  $('#tbd').innerHTML=`<div class="nmtb"><b>Steps</b> <span class="mu sm">${rs(r.cost)}</span>${c.items.map(x=>`<label class="row" style="margin-top:6px;font-weight:500"><input type="checkbox" value="${esc(x)}" checked style="width:20px;height:20px">${esc(x)}</label>`).join('')}<button type="button" class="btn sm pri" data-a="ai-tbadd" data-id="${id}" style="margin-top:10px">Add as tasks</button></div>`}
+ catch(x){toast(x.message)}busy(el,0)}
+async function aiQuotes(el){busy(el,1,'…');
+ try{const have=all('quote').map(q=>q.text).slice(0,20);
+  const r=await ai({system:`Suggest 5 short, genuine, well-known quotes (real people only, correctly attributed; skip anything you are unsure of) that fit this person's current goals and habits. Answer ONLY as JSON: [{"text":"…","by":"…"}]. Avoid these they already have: ${JSON.stringify(have)}\n\n${aiContext()}`,messages:[{role:'user',content:'Suggest quotes for me.'}],max:500,cat:'quotes'});
+  const m=r.text.match(/\[[\s\S]*\]/);const qs=m?JSON.parse(m[0]):[];
+  $('#aiq').innerHTML=`<div class="nmtb" style="margin:10px 0">${qs.map(q=>`<div class="mem"><span class="sp"><i>“${esc(q.text)}”</i><small class="mu" style="display:block">${esc(q.by||'')}</small></span><button class="btn sm" data-a="ai-qadd" data-t="${esc(q.text)}" data-b="${esc(q.by||'')}">Add</button></div>`).join('')||'No suggestions this time.'}<p class="mu sm" style="margin:4px 0 0">${rs(r.cost)}</p></div>`}
+ catch(x){toast(x.message.startsWith('Unexpected')?'Could not read the suggestions. Try again.':x.message)}busy(el,0)}
+function aiInsBox(k){const r=get('ain-'+k+'-'+today());return `<div class="nmtb" style="margin-top:12px">${r?`<b>${esc(nameB())}</b> <span class="mu sm">${rs(r.cost||0)}</span><br>${esc(r.text)}<div style="margin-top:8px"><button class="btn sm ghost" data-a="ai-ins" data-id="${k}">Ask again</button></div>`:`<div class="row"><span class="sp mu sm">Want ${esc(nameB())}'s take on ${k==='d'?'today':k==='w'?'this week':'the last four weeks'}?</span><button class="btn sm" data-a="ai-ins" data-id="${k}">✦ Ask ${esc(nameB())}</button></div>`}</div>`}
+async function aiInsight(k,el){busy(el,1);
+ try{const span=k==='d'?'today so far':k==='w'?'this week (Sunday to today) compared with last week':'the last four weeks';
+  const r=await ai({system:aiSystem('coach',`\nGive an insight about ${span}: 3-5 sentences, specific numbers, one clear pattern, and one small suggestion. No lists.`),messages:[{role:'user',content:'What do you notice?'}],max:400,cat:'reflect'});
+  put({id:'ain-'+k+'-'+today(),kind:'aiins',date:today(),text:r.text,cost:r.cost})}
+ catch(x){toast(x.message);busy(el,0)}}
 
 /* ---------- boot ---------- */
 (async()=>{
@@ -1587,6 +1843,7 @@ async function nativeSetup(){if(!NATIVE)return;const App=PL('App'),LN=PL('LocalN
  render();ro.observe($('#view'));ftPaint();
  if(!d)persist();
  nativeSetup();
+ cloudBoot();
  if(!NATIVE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 let lastDay=today();setInterval(()=>{if(today()!==lastDay){lastDay=today();render();notifSoon()}},60000);
