@@ -1,0 +1,10 @@
+{
+  "appId": "com.laddubasha.northstar",
+  "appName": "Northstar",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "initialViewportFitValueHint": "cover", "style": "DARK" },
+    "LocalNotifications": { "iconColor": "#c7b2ff" }
+  }
+}
