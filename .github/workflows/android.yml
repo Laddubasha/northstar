@@ -36,7 +36,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          if [ "$SIGNED" = "1" ]; then ./gradlew --no-daemon assembleRelease; else ./gradlew --no-daemon assembleDebug; fi
+          if [ "$SIGNED" = "1" ]; then ./gradlew --no-daemon --stacktrace assembleRelease; else ./gradlew --no-daemon --stacktrace assembleDebug; fi
       - name: Name the file
         run: |
           mkdir -p out
