@@ -1,5 +1,7 @@
 apply plugin: 'com.android.application'
 
+def nsVersionCode = Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -13,8 +15,8 @@ android {
     defaultConfig {
         applicationId "com.laddubasha.northstar"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
-        versionName "1.0." + (System.getenv("VERSION_CODE") ?: "0")
+        versionCode nsVersionCode
+        versionName "1.0." + nsVersionCode
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
