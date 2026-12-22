@@ -1,4 +1,4 @@
-# Northstar
+# NorthStar
 
 Habits, tasks, training, nutrition, goals and journal in one calm place.
 
@@ -16,7 +16,7 @@ Works fully offline. Data is saved on each device. Google Drive sync and AI feat
 
 ## One app, every situation
 - **No account:** everything is saved on the device and works offline.
-- **Signed in with Google:** data syncs through a private app folder in *your own* Google Drive, plus a daily backup in a visible "Northstar backups" folder (last 30 kept).
+- **Signed in with Google:** data syncs through a private app folder in *your own* Google Drive, plus a daily backup in a visible "NorthStar backups" folder (last 30 kept).
 - **AI (optional):** paste your own Claude API key (Claude Haiku 5.5). The key stays on that device; spending is capped per month. Personal journal entries are never sent.
 
 ## Google setup (one time, by the repository owner)

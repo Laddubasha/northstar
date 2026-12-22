@@ -40,18 +40,18 @@ jobs:
       - name: Name the file
         run: |
           mkdir -p out
-          if [ "$SIGNED" = "1" ]; then cp android/app/build/outputs/apk/release/app-release.apk "out/Northstar-1.1.${{ github.run_number }}.apk"; else cp android/app/build/outputs/apk/debug/app-debug.apk "out/Northstar-TEST-1.1.${{ github.run_number }}.apk"; fi
+          if [ "$SIGNED" = "1" ]; then cp android/app/build/outputs/apk/release/app-release.apk "out/NorthStar-1.1.${{ github.run_number }}.apk"; else cp android/app/build/outputs/apk/debug/app-debug.apk "out/NorthStar-TEST-1.1.${{ github.run_number }}.apk"; fi
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
-          name: Northstar-android
+          name: NorthStar-android
           path: out/*.apk
       - name: Publish as a download (signed builds only)
         if: env.SIGNED == '1'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.1.${{ github.run_number }}
-          name: Northstar 1.1.${{ github.run_number }}
+          name: NorthStar 1.1.${{ github.run_number }}
           make_latest: true
           files: out/*.apk
           body: |

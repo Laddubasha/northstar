@@ -1,6 +1,6 @@
 {
-  "name": "Northstar",
-  "short_name": "Northstar",
+  "name": "NorthStar",
+  "short_name": "NorthStar",
   "description": "Habits, tasks, training, nutrition and journal in one calm place.",
   "start_url": "./",
   "scope": "./",

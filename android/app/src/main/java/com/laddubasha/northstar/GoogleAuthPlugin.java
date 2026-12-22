@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Google Drive access for Northstar sync. Uses Google's Authorization API:
+ * Google Drive access for NorthStar sync. Uses Google's Authorization API:
  * the first call shows Google's account and permission screen, later calls
  * return a fresh access token silently.
  */

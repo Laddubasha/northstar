@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Northstar</title>
-<meta name="description" content="Northstar: habits, tasks, training, nutrition and journal in one calm place.">
+<title>NorthStar</title>
+<meta name="description" content="NorthStar: habits, tasks, training, nutrition and journal in one calm place.">
 <meta name="theme-color" content="#2b2258">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -974,7 +974,7 @@ function vPrefs(){
  ${aiCard()}
  <div class="card"><h2>Your name</h2><input data-c="s-set" data-id="name" value="${esc(s.name)}" placeholder="Used in your greeting"></div>
  <details class="card adv" id="xpd"${st.xpOpen?' open':''}><summary>Points &amp; level</summary><div style="margin-top:14px">${xpDetail()}</div></details>
- <details class="card dcard" id="ntd"${st.ntOpen?' open':''}><summary><div class="row"><div class="sp"><h2 style="margin:0 0 4px">Notification schedule</h2><div class="mu sm">Quotes every ${esc(s.qEvery)} min · ${esc(s.winStart)}–${esc(s.winEnd)} · tasks at ${esc(s.taskTime)} · insight 9 PM</div></div><span class="chev">›</span></div></summary><div class="dbody">${NATIVE?`<label class="blk" style="border:0;padding-top:0"><span class="sp"><b>Phone notifications</b><span class="mu sm" style="display:block">Quotes, morning tasks, 9 PM insight and Sunday reviews. Nothing outside your window.</span></span><input type="checkbox" data-c="notif" ${s.notif?'checked':''}><i class="sw2"></i></label>${s.notif?'<button class="btn sm ghost" data-a="notif-test" style="margin-bottom:10px">Send a test notification</button>':''}<p class="mu sm" style="margin-top:0">Notifications late or missing? On vivo: Settings → Battery → Background power consumption → Northstar → allow, and Settings → Apps → Northstar → Notifications → allow.</p>`:'<p class="mu sm" style="margin-top:0">Notifications come from the phone app only. These times are used there.</p>'}
+ <details class="card dcard" id="ntd"${st.ntOpen?' open':''}><summary><div class="row"><div class="sp"><h2 style="margin:0 0 4px">Notification schedule</h2><div class="mu sm">Quotes every ${esc(s.qEvery)} min · ${esc(s.winStart)}–${esc(s.winEnd)} · tasks at ${esc(s.taskTime)} · insight 9 PM</div></div><span class="chev">›</span></div></summary><div class="dbody">${NATIVE?`<label class="blk" style="border:0;padding-top:0"><span class="sp"><b>Phone notifications</b><span class="mu sm" style="display:block">Quotes, morning tasks, 9 PM insight and Sunday reviews. Nothing outside your window.</span></span><input type="checkbox" data-c="notif" ${s.notif?'checked':''}><i class="sw2"></i></label>${s.notif?'<button class="btn sm ghost" data-a="notif-test" style="margin-bottom:10px">Send a test notification</button>':''}<p class="mu sm" style="margin-top:0">Notifications late or missing? On vivo: Settings → Battery → Background power consumption → NorthStar → allow, and Settings → Apps → NorthStar → Notifications → allow.</p>`:'<p class="mu sm" style="margin-top:0">Notifications come from the phone app only. These times are used there.</p>'}
  <div class="g2"><label class="f">Reminder header<input data-c="s-set" data-id="qHeader" value="${esc(s.qHeader)}"></label><label class="f">Quote every (minutes)<input data-c="s-set" data-id="qEvery" inputmode="numeric" value="${esc(s.qEvery)}"></label><label class="f">Window starts<input type="time" data-c="s-set" data-id="winStart" value="${esc(s.winStart)}"></label><label class="f">Window ends<input type="time" data-c="s-set" data-id="winEnd" value="${esc(s.winEnd)}"></label><label class="f">Pending-tasks reminder<input type="time" data-c="s-set" data-id="taskTime" value="${esc(s.taskTime)}"></label></div>
  <p class="mu sm">Daily insight 9:00 PM · Weekly Sunday 9:00 AM · Four-week every fourth Sunday 9:00 AM.</p></div></details>
  <div class="card"><h2>Style</h2>${mdet('thd',`<span class="msum"><b>Theme</b><span class="mu sm">${(THEMES.find(x=>x[0]===s.theme)||THEMES[0])[1]}</span><span class="pal">${PAL[s.theme].map(c=>`<i style="background:${c}"></i>`).join('')}</span></span>`,themeBtns(s))}
@@ -1001,7 +1001,7 @@ function accountCard(){const s=S();
  const bk=s.backup!==false;
  return `<details class="card dcard" id="accd"${st.accOpen?' open':''}><summary><div class="acct" style="margin:0"><div class="gav">${esc((acct.name||acct.email||'G')[0].toUpperCase())}</div><div class="sp"><h2 style="margin:0 0 2px">Account &amp; sync</h2><b>${esc(acct.name||acct.email)}</b><div class="mu sm syncl">${esc(syncText())}</div></div><span class="chev">›</span></div></summary><div class="dbody">
  <div class="mem"><span class="sp"><b>${esc(acct.email)}</b><small class="mu" style="display:block">Last synced ${esc(agoTxt(lastSync))}</small></span><button class="btn sm" data-a="g-sync">Sync now</button></div>
- <label class="blk" style="margin-top:8px;border:0"><span class="sp"><b>Automatic daily backup</b><span class="mu sm" style="display:block">A copy goes to the “Northstar backups” folder in your Drive once a day when online (last 30 kept). Offline? It catches up when you are connected.${acct.lastBk?` Last backup: ${esc(short(acct.lastBk))}.`:''}</span></span><input type="checkbox" data-c="g-backup" ${bk?'checked':''}><i class="sw2"></i></label>
+ <label class="blk" style="margin-top:8px;border:0"><span class="sp"><b>Automatic daily backup</b><span class="mu sm" style="display:block">A copy goes to the “NorthStar backups” folder in your Drive once a day when online (last 30 kept). Offline? It catches up when you are connected.${acct.lastBk?` Last backup: ${esc(short(acct.lastBk))}.`:''}</span></span><input type="checkbox" data-c="g-backup" ${bk?'checked':''}><i class="sw2"></i></label>
  <ul class="mu sm" style="margin:8px 0 10px;padding-left:18px"><li>Sync runs when the app opens, every few minutes while open, and soon after each change.</li>${NATIVE?'':'<li>On the laptop, Google asks again about once an hour of use. If it does, the next click you make syncs (a small window may flash).</li>'}</ul>
  <button class="btn ghost sm" data-a="g-signout">Sign out on this device</button><p class="mu sm" style="margin:6px 0 0">Signing out keeps everything on this device and in your Drive.</p></div></details>`}
 function aiCard(){const s=S(),steps=[['Create a Claude Console account','platform.claude.com'],['Buy $5 of credit (≈ ₹475), keep auto-reload off','lasts a year at ₹40 a month'],['Create an API key','Settings → API keys → Create key'],['Paste the key below and tap Connect','stored only on this device']],on=aiOn(),sp=aiSpent(),cap=aiCap();
@@ -1099,7 +1099,7 @@ function goalSheet(g,tag){
  ()=>{const title=fv('f1');if(!title){toast('Write the goal');return false}put({...(g||{id:uid('g'),kind:'goal',created:today(),done:null,order:nextOrder(goals())}),title,tag:fv('f2'),note:fv('f3')})},g?()=>remove(g.id):null);
 }
 function startBanner(){const s0=startK(),t=today();if(S().startLater)return `<div class="card rvb" style="margin-bottom:var(--gap)">${lab('spark','Not started yet','')}<div style="font-family:var(--fh);font-size:1.6rem;line-height:1.15">Set things up at your own pace. <em class="mu" style="font-style:italic">Start whenever you are ready.</em></div><p class="mu sm" style="margin:6px 0 10px">Tracking, streaks, graphs and points begin the day you start.</p><button class="btn pri" data-a="start-set" data-id="${t}">Start today</button></div>`;if(!s0||s0<=t)return'';const n=daysBetween(t,s0);
- return `<div class="card rvb" style="margin-bottom:var(--gap)">${lab('spark','Your start date','')}<div style="font-family:var(--fh);font-size:1.6rem;line-height:1.15">Northstar starts on ${esc(DOW[parseK(s0).getDay()])}, ${esc(short(s0))}. <em class="mu" style="font-style:italic">${n} day${n>1?'s':''} to go.</em></div><p class="mu sm" style="margin:6px 0 0">Set up your habits, tasks and goals now. Tracking, streaks, graphs and points begin on your start date.</p></div>`}
+ return `<div class="card rvb" style="margin-bottom:var(--gap)">${lab('spark','Your start date','')}<div style="font-family:var(--fh);font-size:1.6rem;line-height:1.15">NorthStar starts on ${esc(DOW[parseK(s0).getDay()])}, ${esc(short(s0))}. <em class="mu" style="font-style:italic">${n} day${n>1?'s':''} to go.</em></div><p class="mu sm" style="margin:6px 0 0">Set up your habits, tasks and goals now. Tracking, streaks, graphs and points begin on your start date.</p></div>`}
 function reviewWeek(){const t=today(),d=parseK(t).getDay();return d<=1?addDays(weekStart(t),-7):null}
 function reviewBanner(){const w=reviewWeek();if(!w||get('wr-'+w))return'';return `<div class="card hov rvb" data-a="rv-open" data-id="${w}" style="cursor:pointer;margin-bottom:var(--gap)">${lab('spark','Sunday review','<span class="mu" style="font-size:1.2rem">›</span>')}<div style="font-family:var(--fh);font-size:1.5rem;line-height:1.2">Start the week by looking back at ${esc(short(w))} – ${esc(short(addDays(w,6)))}.</div></div>`}
 function reviewSheet(w){
@@ -1300,7 +1300,7 @@ function render(){
  if(a&&a.closest&&a.closest('#view')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!/checkbox|radio|range|file/.test(a.type)&&a.id!=='jsearch'&&a.id!=='bdq'){deferred=true;return}
  deferred=false;applyLook();
  const nb=(list,bar)=>list.map(([k,n])=>`<button class="${st.view===k||(bar&&k==='more'&&['progress','nutrition','journal','prefs'].includes(st.view))?'on':''}" data-a="go" data-id="${k}" aria-label="${n}">${ic(k)}<span>${n}</span></button>`).join('');
- if(!$('#rail').firstChild){$('#rail').innerHTML=`<div class="orbb" title="Northstar"></div><div class="rin">${nb(NAV_R)}</div><div class="dot"></div>`;$('#bar').innerHTML=nb(NAV_B,1)}
+ if(!$('#rail').firstChild){$('#rail').innerHTML=`<div class="orbb" title="NorthStar"></div><div class="rin">${nb(NAV_R)}</div><div class="dot"></div>`;$('#bar').innerHTML=nb(NAV_B,1)}
  const more=['progress','goals','nutrition','journal','prefs','buddy'].includes(st.view);
  document.querySelectorAll('nav button').forEach(b=>{b.hidden=!secOn(b.dataset.id)||(b.dataset.id==='buddy'&&!S().aiPreview&&!aiOn())});
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===st.view||(b.closest('#bar')&&b.dataset.id==='more'&&more)));
@@ -1430,7 +1430,7 @@ function backup(){return JSON.stringify({app:'northstar',v:1,at:new Date().toISO
 let installEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(st.view==='prefs')instBtn()});
 function instBtn(){const el=$('#inst');if(!el||NATIVE)return;
  if(matchMedia('(display-mode: standalone)').matches){el.innerHTML='<p class="mu sm" style="margin:0">Installed as an app on this device.</p>';return}
- el.innerHTML=installEv?'<button class="btn" id="instb">Install Northstar on this laptop</button>':'<p class="mu sm" style="margin:0">To install: Chrome or Brave menu ⋮ → <b>Install Northstar</b> (or the install icon in the address bar).</p>';
+ el.innerHTML=installEv?'<button class="btn" id="instb">Install NorthStar on this laptop</button>':'<p class="mu sm" style="margin:0">To install: Chrome or Brave menu ⋮ → <b>Install NorthStar</b> (or the install icon in the address bar).</p>';
  $('#instb')&&($('#instb').onclick=async()=>{installEv.prompt();await installEv.userChoice.catch(()=>{});installEv=null;instBtn()})}
 document.addEventListener('click',async e=>{
  if(swipe.block){swipe.block=false;e.preventDefault();return}
@@ -1544,7 +1544,7 @@ document.addEventListener('click',async e=>{
  case 'p-size':setS({size:+id});break;
  case 'p-space':setS({space:id});break;
  case 'p-copy':try{await navigator.clipboard.writeText(backup());toast('Backup copied')}catch(_){toast('Copy was blocked')}break;
- case 'p-export':{const fn='northstar-backup-'+t+'.json';try{if(NATIVE){const w=await PL('Filesystem').writeFile({path:fn,directory:'CACHE',data:backup(),encoding:'utf8'});await PL('Share').share({title:'Northstar backup',files:[w.uri],dialogTitle:'Save your backup'});}
+ case 'p-export':{const fn='northstar-backup-'+t+'.json';try{if(NATIVE){const w=await PL('Filesystem').writeFile({path:fn,directory:'CACHE',data:backup(),encoding:'utf8'});await PL('Share').share({title:'NorthStar backup',files:[w.uri],dialogTitle:'Save your backup'});}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backup()],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup downloaded')}}catch(_){toast('Backup was cancelled')}break}
  }
 });
@@ -1557,9 +1557,9 @@ document.addEventListener('change',e=>{
  if(el.dataset.c==='blk'){const h=new Set(S().hidden||[]);el.checked?h.delete(el.dataset.id):h.add(el.dataset.id);st.advOpen=1;setS({hidden:[...h]});return}
  if(el.dataset.c==='g-backup'){setS({backup:el.checked});toast(el.checked?'Daily backup on':'Daily backup off');return}
  if(el.dataset.c==='ai-prev'){setS({aiPreview:el.checked});if(el.checked)toast('AI Buddy added to the menu');return}
- if(el.dataset.c==='notif'){(async()=>{const LN=PL('LocalNotifications');if(el.checked){let ok=false;try{const r=await LN.requestPermissions();ok=r.display==='granted'}catch(e){}if(!ok){el.checked=false;toast('Allow notifications for Northstar in phone settings');return}setS({notif:true});notifSchedule();toast('Notifications on')}else{setS({notif:false});notifSchedule();toast('Notifications off')}})();return}
+ if(el.dataset.c==='notif'){(async()=>{const LN=PL('LocalNotifications');if(el.checked){let ok=false;try{const r=await LN.requestPermissions();ok=r.display==='granted'}catch(e){}if(!ok){el.checked=false;toast('Allow notifications for NorthStar in phone settings');return}setS({notif:true});notifSchedule();toast('Notifications on')}else{setS({notif:false});notifSchedule();toast('Notifications off')}})();return}
  if(el.dataset.c==='s-set'){const k=el.dataset.id;setS({[k]:k==='qEvery'?Math.max(5,num(el.value)||30):el.value.trim()})}
- if(el.id==='impf'&&el.files[0]){el.files[0].text().then(txt=>{const j=JSON.parse(txt);let n=0;for(const r of j.records||[]){if(!r.id||!r.kind)continue;const l=R[r.id];if(!l||(r.u||0)>=(l.u||0)){R[r.id]=r;pending.add(r.id);n++}}VER++;saveLocal();push();render();toast(`Restored ${n} items`)}).catch(()=>toast('That file is not a Northstar backup'))}
+ if(el.id==='impf'&&el.files[0]){el.files[0].text().then(txt=>{const j=JSON.parse(txt);let n=0;for(const r of j.records||[]){if(!r.id||!r.kind)continue;const l=R[r.id];if(!l||(r.u||0)>=(l.u||0)){R[r.id]=r;pending.add(r.id);n++}}VER++;saveLocal();push();render();toast(`Restored ${n} items`)}).catch(()=>toast('That file is not a NorthStar backup'))}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.id==='bdtxt'){e.preventDefault();bdSend(e.target.value);return}if(e.key==='Enter'&&e.target.dataset?.c==='h-val'){e.preventDefault();e.target.blur()}});
 document.addEventListener('focusout',e=>{const el=e.target;if(el.dataset?.c==='h-val'){const L=hlog(today());if(String(L.v?.[el.dataset.id]??'')!==el.value.trim())setLog(el.dataset.id,el.value.trim())}});
@@ -1602,7 +1602,7 @@ async function notifSchedule(){if(!NATIVE||!loaded)return;const LN=PL('LocalNoti
    const tk=hm(s.taskTime),pt=pendingTasks();
    for(let m=w0;m<w1;m+=Math.max(5,+s.qEvery||30)){if(Math.abs(m-tk)<5)continue;const at=new Date(base);at.setMinutes(m);add(at,s.qHeader||'Keep going',quotes[qn++%quotes.length],{view:'home'})}
    if(pt.length){const at=new Date(base);at.setMinutes(tk);add(at,`${pt.length} task${pt.length>1?'s':''} waiting`,pt.slice(0,3).map(x=>x.title).join(' · ')+(pt.length>3?' …':''),{view:'tasks'})}
-   if(!preStart(k)){const di=new Date(base);di.setHours(21,0,0,0);add(di,'Your day so far',dd===0?dailyLine():'Open Northstar to see how today went.',{view:'progress',ins:'d'})}
+   if(!preStart(k)){const di=new Date(base);di.setHours(21,0,0,0);add(di,'Your day so far',dd===0?dailyLine():'Open NorthStar to see how today went.',{view:'progress',ins:'d'})}
    for(const r of all('airem')){if(!r.on)continue;const dw=base.getDay();if(r.repeat==='once'?r.date!==k:r.repeat==='weekdays'?(dw===0||dw===6):r.repeat==='weekends'?(dw>0&&dw<6):false)continue;const at=new Date(base);at.setMinutes(hm(r.time));add(at,s.bName||'Nova',r.text,{view:'home'})}
    if(base.getDay()===0&&!preStart(k)){const wa=new Date(base);wa.setHours(9,0,0,0);const f=fourthSunday(k);add(wa,f?'Your four-week review is ready':'Your weekly review is ready',f?'Four weeks of progress, patterns and feedback.':'Look back on last week and choose one focus.',{view:'progress',ins:f?'m':'w'})}}
   if(list.length)await LN.schedule({notifications:list.slice(0,400)});
@@ -1615,7 +1615,7 @@ async function nativeSetup(){if(!NATIVE)return;const App=PL('App'),LN=PL('LocalN
  notifSchedule()}
 
 /* ---------- Google sign-in + sync to the user's own Google Drive ---------- */
-const CFG=window.NS_CONFIG||{},GSCOPE='https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file',SYNCF='northstar-sync.json',BKF='Northstar backups';
+const CFG=window.NS_CONFIG||{},GSCOPE='https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file',SYNCF='northstar-sync.json',BKF='NorthStar backups';
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const DEV=lsGet('northstar.dev',null)||(()=>{const d=Math.random().toString(36).slice(2,8);lsSet('northstar.dev',d);return d})();
@@ -1680,7 +1680,7 @@ async function backupDaily(depth=0){
   folder=(await (await gApi(`/drive/v3/files?q=${q}&fields=files(id)&pageSize=5`)).json()).files?.[0]?.id;
   if(!folder)folder=(await (await gApi('/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:BKF,mimeType:'application/vnd.google-apps.folder'})})).json()).id;
   acct.bkf=folder;saveAcct()}
- const name=`Northstar backup ${t}.json`,q=encodeURIComponent(`'${folder}' in parents and trashed=false`);
+ const name=`NorthStar backup ${t}.json`,q=encodeURIComponent(`'${folder}' in parents and trashed=false`);
  const list=(await (await gApi(`/drive/v3/files?q=${q}&fields=files(id,name,createdTime)&orderBy=createdTime%20desc&pageSize=100`)).json()).files||[];
  if(!list.some(f=>f.name===name)){await gUpload({name,parents:[folder],mimeType:'application/json'},backup());list.unshift({name})}
  for(const f of list.slice(30))if(f.id)await gApi(`/drive/v3/files/${f.id}`,{method:'DELETE'}).catch(()=>{});
@@ -1758,7 +1758,7 @@ function aiContext(){const t=today(),s=S(),L=[];
 function aiLang(){const l=S().bLang||'Auto';return /^Auto/.test(l)?'Reply in the same style the user writes: English, or Hinglish (Hindi in Latin letters mixed with English) if they write that way.':l==='Hinglish'?'Reply in Hinglish (Hindi written in Latin letters, mixed with English).':'Reply in English.'}
 const MODE_TXT={coach:'Give clear, practical advice and small plans grounded in the data. Encourage; never guilt-trip.',listen:'Mainly listen and reflect feelings back. No advice or fixing unless asked. Short, warm replies.',study:'Help them learn: explain simply, use the quiz tool to test them, build on their notes.',plan:'Turn what they say into a realistic order of steps; use propose_tasks for task lists.'};
 function aiSystem(mode,extra=''){const s=S();
- return `You are ${nameB()}, a warm, honest personal-growth buddy inside Northstar, the user's habit and life tracker app. Mode: ${MODES[mode]?.[0]||'Coach'}. ${MODE_TXT[mode]||MODE_TXT.coach}
+ return `You are ${nameB()}, a warm, honest personal-growth buddy inside NorthStar, the user's habit and life tracker app. Mode: ${MODES[mode]?.[0]||'Coach'}. ${MODE_TXT[mode]||MODE_TXT.coach}
 ${aiLang()} Keep replies short (under 120 words unless asked for more), plain text without markdown headings. Use the user's data when it helps and quote real numbers. Never invent data.
 Tools: propose_tasks to suggest tasks (the user approves them). propose_reminder ONLY when the user explicitly asks to be reminded or notified; times must be between ${s.winStart||'06:00'} and ${s.winEnd||'21:00'}. save_note when they share something worth keeping (learning, ideas). remember for lasting facts about them. quiz in study mode. Search the web only when they ask about skills, courses, resources or current information.
 If the user seems in crisis or mentions self-harm, respond with care and encourage them to talk to someone they trust or call Tele-MANAS on 14416 (India, free, 24×7).${extra}

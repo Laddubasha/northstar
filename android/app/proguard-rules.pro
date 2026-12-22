@@ -20,6 +20,6 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# Northstar: keep the Google sign-in plugin (methods are found by reflection)
+# NorthStar: keep the Google sign-in plugin (methods are found by reflection)
 -keep class com.laddubasha.northstar.** { *; }
 -keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }

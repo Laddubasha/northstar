@@ -2,7 +2,7 @@
   "name": "northstar",
   "version": "1.0.0",
   "private": true,
-  "description": "Northstar: habits, tasks, training, nutrition and journal. Android + installable laptop web app.",
+  "description": "NorthStar: habits, tasks, training, nutrition and journal. Android + installable laptop web app.",
   "scripts": {
     "fonts": "node scripts/copy-fonts.mjs",
     "sync": "npx cap sync android"
