@@ -626,7 +626,7 @@ const lab=(i,t,right='')=>`<div class="lab"><span class="lic">${ic(i)}</span><sp
 const FLAME='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 2c.8 3.6-2 5.4-2 8 0 1.4 1 2.4 2.2 2.4 1.5 0 2.4-1.3 2.1-3.1 2.4 1.7 4.2 4.3 4.2 7.2A7 7 0 0 1 5 16.6C5 11.8 10 9.3 12.5 2z"/></svg>';
 
 /* ---------- store: saved on this device (file on Android, IndexedDB on laptop) ---------- */
-const APP_VERSION='1.1.0',DATA_V=1,LS='northstar.v1',FILE='northstar-data.json';
+const APP_VERSION='1.2.0',DATA_V=1,LS='northstar.v1',FILE='northstar-data.json';
 const NATIVE=!!window.Capacitor?.isNativePlatform?.();
 const PL=n=>window.Capacitor?.Plugins?.[n];
 let R={},pending=new Set(),loaded=false;
@@ -649,10 +649,11 @@ async function persist(){if(!loaded)return;if(saving){again=true;return}saving=t
 addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});
 const get=id=>{const r=R[id];return r&&!r.del?r:null};
-const all=k=>Object.values(R).filter(r=>r.kind===k&&!r.del);
+let ALLV=-1,ALLI={};
+const all=k=>{if(ALLV!==VER){ALLI={};for(const id in R){const r=R[id];if(!r||r.del)continue;(ALLI[r.kind]||(ALLI[r.kind]=[])).push(r)}ALLV=VER}return (ALLI[k]||[]).slice()};
 const byOrder=(a,b)=>(a.order??0)-(b.order??0)||(a.u||0)-(b.u||0);
 let VER=0;
-function put(rec,quiet){VER++;rec.u=Date.now();R[rec.id]=rec;pending.add(rec.id);saveLocal();push();if(!quiet)render()}
+function put(rec,quiet){VER++;rec.u=Math.max(Date.now(),((R[rec.id]&&R[rec.id]!==rec?R[rec.id].u:rec.u)||0)+1);R[rec.id]=rec;pending.add(rec.id);saveLocal();push();if(!quiet)render()}
 function remove(id){const r=R[id];if(r)put({id:r.id,kind:r.kind,del:1})}
 const LEG={plum:'lavender',aurora:'lavender',ivory:'cream',forest:'moss',ocean:'sage'};
 let sC=null,sV=-1;
@@ -680,14 +681,18 @@ function comp(h,k,L){const v=(L||hlog(k)).v?.[h.id];if(h.type==='check')return v
  if(h.type==='max'){if(v==null||String(v).trim()==='')return 0;const lim=num(h.target),x=num(v);return x<=lim?1:lim?Math.max(0,1-(x-lim)/lim):0}
  const t=num(h.target)||1;return Math.min(1,Math.max(0,num(v)/t))}
 function dayPct(k){const L=hlog(k);if(daySkipped(k,L))return null;const hs=habits().filter(h=>countsOn(h,k,L));if(!hs.length)return null;return hs.reduce((s,h)=>s+comp(h,k,L)*(100/hs.length),0)}
-function streak(h){let k=today(),c=0;if(comp(h,k)<1||skippedH(h,k))k=addDays(k,-1);for(let i=0;i<4000;i++){if(k<h.created)break;if(!countsOn(h,k)){k=addDays(k,-1);continue}if(comp(h,k)>=1){c++;k=addDays(k,-1)}else break}return c}
-function bestStreak(h){const t=today();let b=0,c=0;for(let k=h.created;k<=t;k=addDays(k,1)){if(!countsOn(h,k))continue;if(comp(h,k)>=1){c++;if(c>b)b=c}else if(k<t)c=0}return b}
-function strength(h){const t=today(),m=Math.pow(.5,1/13);let s=0;for(let k=h.created;k<=t;k=addDays(k,1)){if(!countsOn(h,k))continue;const c=comp(h,k);if(k===t&&c<1)continue;s=s*m+c*(1-m)}return s*100}
+function streak_(h){let k=today(),c=0;if(comp(h,k)<1||skippedH(h,k))k=addDays(k,-1);for(let i=0;i<4000;i++){if(k<h.created)break;if(!countsOn(h,k)){k=addDays(k,-1);continue}if(comp(h,k)>=1){c++;k=addDays(k,-1)}else break}return c}
+function bestStreak_(h){const t=today();let b=0,c=0;for(let k=h.created;k<=t;k=addDays(k,1)){if(!countsOn(h,k))continue;if(comp(h,k)>=1){c++;if(c>b)b=c}else if(k<t)c=0}return b}
+function strength_(h){const t=today(),m=Math.pow(.5,1/13);let s=0;for(let k=h.created;k<=t;k=addDays(k,1)){if(!countsOn(h,k))continue;const c=comp(h,k);if(k===t&&c<1)continue;s=s*m+c*(1-m)}return s*100}
 function rate(h,from,to){let a=0,f=0;for(let k=from;k<=to;k=addDays(k,1)){if(!countsOn(h,k))continue;a++;if(comp(h,k)>=1)f++}return{a,f,p:a?f/a*100:null}}
+const hmemo=fn=>{let c=new Map(),v='';return h=>{const key=VER+'|'+today();if(key!==v){c=new Map();v=key}if(!c.has(h.id))c.set(h.id,fn(h));return c.get(h.id)}};
+const streak=hmemo(streak_),bestStreak=hmemo(bestStreak_),strength=hmemo(strength_);
 const missedY=h=>{const t=today(),y=addDays(t,-1);return h.created<=y&&countsOn(h,y)&&comp(h,y)<1&&countsOn(h,t)&&comp(h,t)<1};
 const MS=[[7,'One full week'],[21,'Three weeks in. It is getting easier.'],[30,'A whole month'],[66,'Habit formed. Around 66 days is when a habit typically turns automatic.'],[100,'Triple digits'],[180,'Half a year'],[365,'One full year']];
 
 /* ---------- tasks / training / food ---------- */
+const LIM={},lim=(k,n)=>LIM[k]||n;
+const moreBtn=(k,shown,total,n)=>total>shown?`<button class="btn ghost sm" data-a="more" data-id="${k}:${n}" style="margin:10px auto 0;display:block">Show ${Math.min(n,total-shown)} more · ${total-shown} left</button>`:'';
 const QS={do:['Do now','Important & urgent'],plan:['Plan','Important, not urgent'],quick:['Quick / delegate','Urgent, less important'],let:['Let go','Neither: drop or park it']};
 const tasks=()=>all('task').sort(byOrder);
 const pendingTasks=()=>tasks().filter(t=>!t.doneAt);
@@ -771,7 +776,7 @@ function ring(v,max,label,unit,txt){const p=max?Math.min(1,v/max):0;
  return `<div class="ring"><svg viewBox="0 0 80 80" width="80" height="80" style="overflow:visible">${arc(40,31,p,8,1)}<text x="40" y="46" text-anchor="middle" fill="var(--ink)" font-size="19" font-weight="700" font-family="Barlow Condensed,sans-serif">${Math.round(p*100)}%</text></svg><b>${txt||Math.round(v)+unit+' / '+Math.round(max)+unit}</b>${label}</div>`}
 function gauge(p){return `<svg viewBox="0 0 170 170">${arc(85,70,(p||0)/100,12,1)}<text x="85" y="94" text-anchor="middle" fill="var(--ink)" font-size="46" font-weight="700" font-family="Barlow Condensed,sans-serif">${p==null?'–':Math.round(p)}<tspan font-size="22" fill="var(--mu)">%</tspan></text><text x="85" y="116" text-anchor="middle" fill="var(--mu)" font-size="11" font-weight="700" letter-spacing="2" font-family="Space Grotesk,sans-serif">TODAY</text></svg>`}
 function diamond(){
- const t=today(),s=S(),pend=pendingTasks().length,dn=tasks().filter(x=>x.doneAt===t).length;
+ const t=today(),s=S(),pend=pendingTasks().filter(x=>x.q!=='let'&&(x.due?x.due<=t&&daysBetween(x.due,t)<=XP_LATE_DAYS:x.q==='do'&&daysBetween(x.created,t)<=XP_LATE_DAYS)).length,dn=tasks().filter(x=>x.doneAt===t).length;
  const vals=[['Habits',dayPct(t)],['Tasks',pend+dn?dn/(pend+dn)*100:null],['Training',Math.min(100,weekSessions(t)/(s.weekGoal||1)*100)],['Nutrition',nutrScore(t)]];
  const got=vals.filter(v=>v[1]!=null),ctr=got.length?got.reduce((a,v)=>a+v[1],0)/got.length:0;
  const C=170,R0=112,dirs=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -933,12 +938,13 @@ function runCard(){
  <h2>Recent runs</h2>${rs.slice(0,5).map(r=>`<div class="food" data-a="r-edit" data-id="${r.id}" style="cursor:pointer"><div class="nm"><b>${esc(r1(num(r.dist)))} km <span class="tag">${esc(r.type||'Run')}</span></b><span class="mu sm">${esc(short(r.date))} · ${fmtDur(r.dur)}${r.feel?` · effort ${r.feel}/5`:''}${r.note?' · '+esc(r.note):''}</span></div><span class="kc">${pace(r.dur,r.dist)}<span class="mu sm"> /km</span></span></div>`).join('')||'<div class="empty">No runs yet. Log one with distance and time, and pace is worked out for you.</div>'}</div></div></div>`;
 }
 function vTasks(){
- const t=today(),all_=tasks(),pend=all_.filter(x=>!x.doneAt&&(st.tf==='all'||x.q===st.tf)),dn=all_.filter(x=>x.doneAt===t);
- const mx=()=>`<div class="mx"><div class="ax">URGENT</div><div class="ax">NOT URGENT</div>${['do','plan','quick','let'].map(q=>`<div class="cell card"><h3><i class="qd q-${q}"></i>${QS[q][0]}</h3><p>${QS[q][1]}</p>${all_.filter(x=>!x.doneAt&&x.q===q).map(x=>`<div class="trow"><button class="tick" data-a="t-done" data-id="${x.id}" aria-label="Complete"></button><span class="tname" data-a="t-edit" data-id="${x.id}" style="cursor:pointer">${esc(x.title)}</span></div>`).join('')||'<div class="mu sm">Empty</div>'}<button class="btn sm ghost" data-a="t-add" data-id="${q}" style="margin-top:6px">+ Add</button></div>`).join('')}</div><p class="mu sm">Top row: important. Bottom row: less important.</p>`;
+ const t=today(),all_=tasks(),isDone=st.tf==='done',pend=isDone?all_.filter(x=>x.doneAt).sort((a,b)=>b.doneAt.localeCompare(a.doneAt)||(b.u||0)-(a.u||0)):all_.filter(x=>!x.doneAt&&(st.tf==='all'||x.q===st.tf)),dn=isDone?[]:all_.filter(x=>x.doneAt===t),old=staleTasks(),pl=lim(isDone?'tkd':'tk',isDone?40:60);
+ const mx=()=>`<div class="mx"><div class="ax">URGENT</div><div class="ax">NOT URGENT</div>${['do','plan','quick','let'].map(q=>`<div class="cell card"><h3><i class="qd q-${q}"></i>${QS[q][0]}</h3><p>${QS[q][1]}</p>${(a=>a.slice(0,25).map(x=>`<div class="trow"><button class="tick" data-a="t-done" data-id="${x.id}" aria-label="Complete"></button><span class="tname" data-a="t-edit" data-id="${x.id}" style="cursor:pointer">${esc(x.title)}</span></div>`).join('')+(a.length>25?`<button class="btn sm ghost" data-a="t-filter" data-id="${q}" style="margin-top:4px">+${a.length-25} more in the list</button>`:''))(all_.filter(x=>!x.doneAt&&x.q===q))||'<div class="mu sm">Empty</div>'}<button class="btn sm ghost" data-a="t-add" data-id="${q}" style="margin-top:6px">+ Add</button></div>`).join('')}</div><p class="mu sm">Top row: important. Bottom row: less important.</p>`;
  return head('Tasks <em>& priorities</em>',`${all_.filter(x=>!x.doneAt).length} pending · ${dn.length} done today`,`<div class="row"><button class="btn ghost sm fbtn" data-a="ft-open" title="Focus timer">${ic('timer')}Focus</button><button class="btn pri" data-a="t-add">+ Add task</button></div>`)+
  `<form id="qadd" class="row" style="margin-bottom:12px"><input id="qtitle" placeholder="Quick add a task and press Enter" aria-label="New task"><button class="btn" type="submit">Add</button></form>
- <div class="row" style="margin-bottom:12px;flex-wrap:wrap"><div class="chips sp">${[['all','All'],...Object.entries(QS).map(([k,v])=>[k,v[0]])].map(([k,n])=>`<button class="chip${st.tf===k?' on':''}" data-a="t-filter" data-id="${k}">${n}</button>`).join('')}</div><div class="chips tvsw"><button class="chip${st.tv==='list'?' on':''}" data-a="t-view" data-id="list">List</button><button class="chip${st.tv==='mx'?' on':''}" data-a="t-view" data-id="mx">Matrix</button></div></div>
- <div class="tsplit ${st.tv}"><div class="tlist"><div class="tl">${pend.map(x=>taskRow(x)).join('')||'<div class="card empty">Nothing pending here.</div>'}</div>
+ <div class="row" style="margin-bottom:12px;flex-wrap:wrap"><div class="chips sp">${[['all','All'],...Object.entries(QS).map(([k,v])=>[k,v[0]]),['done','Done']].map(([k,n])=>`<button class="chip${st.tf===k?' on':''}" data-a="t-filter" data-id="${k}">${n}</button>`).join('')}</div><div class="chips tvsw"><button class="chip${st.tv==='list'?' on':''}" data-a="t-view" data-id="list">List</button><button class="chip${st.tv==='mx'?' on':''}" data-a="t-view" data-id="mx">Matrix</button></div></div>
+ ${old.length>=10&&!isDone?`<div class="card warn-c" style="margin-bottom:12px"><b>${old.length} tasks are over a month old.</b><p class="mu sm" style="margin:4px 0 10px">They make the list long. Tasks stop costing XP after two weeks overdue, but you can tidy them in one go.</p><div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="t-stale" data-m="let">Move all to Let go</button><button class="btn sm ghost" data-a="t-stale" data-m="del">Delete them</button></div></div>`:''}
+ <div class="tsplit ${isDone?'list':st.tv}"><div class="tlist">${isDone?`<p class="mu sm" style="margin:0 0 8px">${pend.length} finished tasks, newest first</p>`:''}<div class="tl">${(()=>{let h='',d0='';for(const x of pend.slice(0,pl)){if(isDone&&x.doneAt!==d0){d0=x.doneAt;h+=`<div class="kick" style="margin:12px 0 4px">${esc(DOW[parseK(d0).getDay()]+' '+short(d0))}</div>`}h+=taskRow(x)}return h})()||`<div class="card empty">${isDone?'No finished tasks yet.':'Nothing pending here.'}</div>`}</div>${moreBtn(isDone?'tkd':'tk',Math.min(pl,pend.length),pend.length,isDone?40:60)}
  ${dn.length?`<h2 style="margin-top:22px">Done today</h2><div class="tl">${dn.map(x=>taskRow(x)).join('')}</div>`:''}</div><div class="tmx">${mx()}</div></div>`;
 }
 function vNutrition(){
@@ -955,10 +961,10 @@ function vNutrition(){
 function vJournal(){
  const q=st.jq.toLowerCase(),js=all('jr').filter(j=>(!q||(j.text+' '+(j.title||'')+' '+(j.tags||[]).join(' ')).toLowerCase().includes(q))&&(!st.jt||(j.tags||[]).includes(st.jt))).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||b.date.localeCompare(a.date)||b.u-a.u);
  const tags=[...new Set(all('jr').flatMap(j=>j.tags||[]))].sort();
- let mo='',h='';for(const j of js){const m=j.pin?'Pinned':MON[parseK(j.date).getMonth()]+' '+parseK(j.date).getFullYear();if(m!==mo){mo=m;h+=`<h2 style="margin:18px 0 8px">${esc(m)}</h2>`}
+ let mo='',h='';const jl=lim('jr',30);for(const j of js.slice(0,jl)){const m=j.pin?'Pinned':MON[parseK(j.date).getMonth()]+' '+parseK(j.date).getFullYear();if(m!==mo){mo=m;h+=`<h2 style="margin:18px 0 8px">${esc(m)}</h2>`}
   h+=`<button class="jr card hov" data-a="j-open" data-id="${j.id}"><div class="row"><span class="t sp">${esc(j.title||short(j.date))}</span>${j.mood?`<span class="tag">Mood ${j.mood}/5</span>`:''}${j.personal?'<span class="tag" title="Never shared with AI">🔒 Personal</span>':''}${j.pin?'<span class="tag">Pinned</span>':''}</div><div class="mu sm">${esc(DOW[parseK(j.date).getDay()])} ${esc(short(j.date))}${(j.tags||[]).length?' · '+j.tags.map(esc).join(', '):''}</div><p>${esc(j.text)}</p></button>`}
  return head('Your <em>journal</em>',`${all('jr').length} entries`,`<button class="btn pri" data-a="j-new">+ New entry</button>`)+
- `<input id="jsearch" placeholder="Search entries" value="${esc(st.jq)}" aria-label="Search journal" style="margin-bottom:10px">${tags.length?`<div class="chips"><button class="chip${!st.jt?' on':''}" data-a="j-tag" data-id="">All</button>${tags.map(g=>`<button class="chip${st.jt===g?' on':''}" data-a="j-tag" data-id="${esc(g)}">${esc(g)}</button>`).join('')}</div>`:''}${h?`<div class="jgrid">${h}</div>`:'<div class="card empty" style="margin-top:12px">No entries yet.</div>'}`;
+ `<input id="jsearch" placeholder="Search entries" value="${esc(st.jq)}" aria-label="Search journal" style="margin-bottom:10px">${tags.length?`<div class="chips"><button class="chip${!st.jt?' on':''}" data-a="j-tag" data-id="">All</button>${tags.map(g=>`<button class="chip${st.jt===g?' on':''}" data-a="j-tag" data-id="${esc(g)}">${esc(g)}</button>`).join('')}</div>`:''}${h?`<div class="jgrid">${h}</div>${moreBtn('jr',Math.min(jl,js.length),js.length,30)}`:'<div class="card empty" style="margin-top:12px">'+(q?'No entries match.':'No entries yet.')+'</div>'}`;
 }
 const THEMES=[['lavender','Lavender Glass'],['cream','Calm Cream'],['black','Pure Black'],['moss','Moss & Stone'],['clay','Terracotta Dusk'],['sage','Sage Linen']];
 const PAL={lavender:['#2b2258','#7d5fd0','#ffe9a8','#d6c2ff'],cream:['#f2ede5','#e3d3ff','#3a2c8c','#9b7cf0'],black:['#000','#262626','#fff','#ff6b6b'],moss:['#10140f','#3d5a32','#a9c98a','#e2c68f'],clay:['#170e0a','#7a3a22','#e8875a','#f3c58e'],sage:['#eceee4','#cfdcc0','#4d6b43','#b08454']};
@@ -968,7 +974,7 @@ const themeBtns=s=>`<div class="sw">${THEMES.map(([k,n])=>`<button type="button"
 function vPrefs(){
  const s=S(),qs=all('quote').sort(byOrder);
  return head('<em>Settings</em>','Quotes, notifications, appearance, backup')+
- `<div class="sgrid"><div class="card"><div class="row"><h2 class="sp" style="margin:0">Quotes</h2>${aiOn()?`<button class="btn sm ghost" data-a="ai-quotes">✦ Suggest</button>`:''}<button class="btn sm pri" data-a="q-add">+ Add quote</button></div><div id="aiq"></div>${qs.map(q=>`<div class="food"><div class="nm" data-a="q-edit" data-id="${q.id}"><b style="white-space:normal;font-family:var(--fh);font-weight:400;font-size:1.2rem;font-style:italic">${esc(q.text)}</b>${q.by?`<span class="mu sm">— ${esc(q.by)}</span>`:''}</div></div>`).join('')||'<div class="empty">Add quotes you like. They show on Home and, on your phone, as reminders.</div>'}</div>
+ `<div class="sgrid"><div class="card"><div class="row"><h2 class="sp" style="margin:0">Quotes</h2>${aiOn()?`<button class="btn sm ghost" data-a="ai-quotes">✦ Suggest</button>`:''}<button class="btn sm pri" data-a="q-add">+ Add quote</button></div><div id="aiq"></div>${qs.length>8?`<p class="mu sm" style="margin:6px 0 0">${qs.length} quotes</p>`:''}${qs.slice(0,lim('qt',8)).map(q=>`<div class="food"><div class="nm" data-a="q-edit" data-id="${q.id}"><b style="white-space:normal;font-family:var(--fh);font-weight:400;font-size:1.2rem;font-style:italic">${esc(q.text)}</b>${q.by?`<span class="mu sm">— ${esc(q.by)}</span>`:''}</div></div>`).join('')||'<div class="empty">Add quotes you like. They show on Home and, on your phone, as reminders.</div>'}${moreBtn('qt',Math.min(lim('qt',8),qs.length),qs.length,20)}</div>
  ${startCard()}
  ${accountCard()}
  ${aiCard()}
@@ -1086,7 +1092,7 @@ function vGoals(){
  const gs=goals(),done=gs.filter(g=>g.done).length,tags=[];for(const g of gs){const k=g.tag||'';if(!tags.includes(k))tags.push(k)}
  const card=k=>{const a=gs.filter(g=>(g.tag||'')===k),d=a.filter(g=>g.done).length;
   return `<div class="card gcard"><div class="row"><div class="sp"><div class="gt">${esc(k||'Other')}</div><div class="mu sm">${d} of ${a.length} done</div></div><button class="ib" data-a="g-add" data-id="${esc(k)}" aria-label="Add to ${esc(k||'Other')}">+</button></div><div class="pb" style="margin:10px 0 6px"><i style="width:${a.length?d/a.length*100:0}%"></i></div>
-  ${a.map(g=>`<div class="trow${g.done?' done':''}"><button class="tick${g.done?' on':''}${st.pop===g.id?' pop':''}" data-a="g-done" data-id="${g.id}" aria-label="Complete ${esc(g.title)}"></button><span class="tname" data-a="g-edit" data-id="${g.id}" style="cursor:pointer">${esc(g.title)}${g.note?`<small class="mu" style="display:block;white-space:normal">${esc(g.note)}</small>`:''}</span>${g.done?`<span class="tag">${esc(short(g.done))}</span>`:''}</div>`).join('')}</div>`};
+  ${(()=>{const open=a.filter(g=>!g.done),dd=a.filter(g=>g.done).sort((x,y)=>y.done.localeCompare(x.done)),dl=lim('gd:'+k,dd.length>5?3:dd.length);return [...open,...dd.slice(0,dl)]})().map(g=>`<div class="trow${g.done?' done':''}"><button class="tick${g.done?' on':''}${st.pop===g.id?' pop':''}" data-a="g-done" data-id="${g.id}" aria-label="Complete ${esc(g.title)}"></button><span class="tname" data-a="g-edit" data-id="${g.id}" style="cursor:pointer">${esc(g.title)}${g.note?`<small class="mu" style="display:block;white-space:normal">${esc(g.note)}</small>`:''}</span>${g.done?`<span class="tag">${esc(short(g.done))}</span>`:''}</div>`).join('')}${(()=>{const dd=a.filter(g=>g.done).length,dl=lim('gd:'+k,dd>5?3:dd);return dd>dl?`<button class="btn ghost sm" data-a="more" data-id="gd:${esc(k)}:${dd}" style="margin-top:6px">Show ${dd-dl} more done</button>`:''})()}</div>`};
  return head('Your <em>goals</em>',gs.length?`${done} of ${gs.length} done · grouped by your own tags`:'Grouped by your own tags',`<button class="btn pri" data-a="g-add">+ Add goal</button>`)+
  `<form id="gadd" class="row" style="margin-bottom:14px;flex-wrap:wrap"><input id="gtitle" placeholder="Goal, e.g. Atomic Habits" aria-label="Goal" style="flex:2;min-width:180px">${combo('gtag',st.gtag||'',tags.filter(Boolean),'Tag, e.g. Read a book','flex:1;min-width:160px')}<button class="btn" type="submit">Add</button></form>
  ${tags.length?`<div class="mas c3">${tags.map(card).join('')}</div>`:'<div class="card empty">Add a goal and give it a tag. Goals with the same tag are listed together, like every book under “Read a book”.</div>'}`;
@@ -1140,15 +1146,19 @@ setInterval(ftTick,1000);
 
 
 /* ---------- points (XP) ---------- */
-const XP={hab:10,miss:5,task:5,goal:20,sess:15,km:2,focus:5,water:5,review:20,due:10,late:2};
+const XP={hab:10,miss:5,task:5,goal:20,sess:15,km:2,focus:5,water:5,review:20,due:10,late:2},XP_LATE_DAYS=14,XP_TASK_CAP=30;
+function taskEvents(ts,from,to){const ev={},add=(k,l,v,neg)=>{if(k<from||k>to)return;(ev[k]=ev[k]||[]).push([l,v,neg])};
+ for(const x of ts){if(x.doneAt)add(x.doneAt,'Task: '+x.title,XP.task,0);
+  let k0;if(x.due)k0=addDays(x.due,1);else if(x.q!=='let')k0=addDays(x.created,3);else continue;if(k0<x.created)k0=x.created;
+  const end=x.doneAt?addDays(x.doneAt,-1):to;let n=0;
+  for(let k=k0;k<=end&&n<XP_LATE_DAYS;k=addDays(k,1),n++)add(k,(x.due?'Overdue: ':'Waiting too long: ')+x.title,x.due&&n===0?-XP.due:-XP.late,1)}
+ return ev};
 function firstDay(){let m=today();for(const r of Object.values(R)){if(r.del)continue;const d=r.created||r.date;if(d&&d<m)m=d}const s0=startK();return s0&&s0>m?s0:m}
 function xpDay(k,c){
  const t=today(),it=[],add=(l,v)=>{v=Math.round(v);if(v)it.push([l,v])},L=hlog(k);
  for(const h of c.hs){if(!countsOn(h,k,L))continue;const q=comp(h,k,L);if(q>0)add(h.name+(q<1?' (partial)':''),XP.hab*q);else if(k<t)add('Missed: '+h.name,-XP.miss)}
- for(const x of c.ts){if(x.doneAt===k)add('Task: '+x.title,XP.task);
-  if(!(x.created<=k&&(!x.doneAt||x.doneAt>k)))continue;
-  if(x.due){if(k>x.due)add('Overdue: '+x.title,daysBetween(x.due,k)===1?-XP.due:-XP.late)}
-  else if(x.q!=='let'&&daysBetween(x.created,k)>=3)add('Waiting too long: '+x.title,-XP.late)}
+ {const ev=(c.tev||taskEvents(c.ts,k,k))[k]||[];let pen=0,pn=0;for(const [l,v,neg] of ev){if(!neg){add(l,v);continue}if(pen+v>=-XP_TASK_CAP){add(l,v);pen+=v}else pn++}
+  if(pn){const r=-XP_TASK_CAP-pen;if(r)add(`${pn} more late tasks (daily limit)`,r)}}
  for(const g of c.gs)if(g.done===k)add('Goal: '+g.title,XP.goal);
  if(sessionOn(k))add('Training session',XP.sess);
  const km=c.rs.filter(r=>r.date===k).reduce((a,r)=>a+num(r.dist),0);if(km)add('Running '+r1(km)+' km',XP.km*km);
@@ -1160,10 +1170,11 @@ function xpDay(k,c){
 const lvl=x=>{let L=1;while(x>=50*L*(L+1))L++;return{level:L,lo:50*L*(L-1),hi:50*L*(L+1)}};
 let xpC=null;
 function xpAll(){const key=VER+'|'+today();if(xpC&&xpC.key===key)return xpC;
- const c={hs:habits(),ts:tasks(),gs:goals(),rs:runs(),fo:all('focus'),rv:all('review'),wg:S().waterGoal||2500},days=[];let tot=0;
+ const c={hs:habits(),ts:tasks(),gs:goals(),rs:runs(),fo:all('focus'),rv:all('review'),wg:S().waterGoal||2500},days=[];let tot=0;c.tev=taskEvents(c.ts,firstDay(),today());
  for(let k=firstDay();k<=today();k=addDays(k,1)){const d=xpDay(k,c);tot=Math.max(0,tot+d.net);days.push(d)}
  return xpC={key,days,tot,...lvl(tot),day:days[days.length-1]||{k:today(),it:[],plus:0,minus:0,net:0}}}
-function taskRisk(x){if(x.doneAt)return'';const t=today();
+const staleTasks=()=>{const t=today();return pendingTasks().filter(x=>x.q!=='let'&&daysBetween(x.created,t)>30)};
+function taskRisk(x){if(x.doneAt)return'';const t=today();if(x.q!=='let'&&daysBetween(x.due||x.created,t)>(x.due?XP_LATE_DAYS:XP_LATE_DAYS+3))return'<span class="tag" title="No longer costs XP">Stale</span>';
  if(x.due){if(t>x.due)return'<span class="tag bad">Overdue</span>';if(t===x.due)return'<span class="tag warn">Due today</span>';return''}
  if(x.q==='let')return'';const a=daysBetween(x.created,t);if(a>=3)return'<span class="tag bad">Losing XP</span>';if(a>=1)return`<span class="tag warn" title="Finish it before ${esc(short(addDays(x.created,3)))} to keep your XP">XP risk ${esc(short(addDays(x.created,3)))}</span>`;return''}
 function xpPill(){const x=xpAll(),n=x.day.net;return `<button class="xpp ${n<0?'neg':'pos'}" data-a="xp-open" title="Points today">${n<0?'−':'+'}${cnt(Math.abs(n))} XP today</button>`}
@@ -1172,7 +1183,7 @@ function xpDetail(){const x=xpAll(),d=x.day,last=x.days.slice(-14),mx=Math.max(1
  <h2 style="margin-top:16px">Today · <span class="${d.net<0?'down':'up'}">${d.net<0?'−':'+'}${Math.abs(d.net)} XP</span></h2>
  ${d.it.length?`<div class="xpl">${d.it.map(([l,v])=>`<div><span>${esc(l)}</span><b class="${v<0?'down':'up'}">${v>0?'+':'−'}${Math.abs(v)}</b></div>`).join('')}</div>`:'<p class="mu sm">Nothing yet today.</p>'}
  <h2 style="margin-top:16px">Last 14 days</h2><div class="xpb">${last.map(v=>`<div title="${esc(short(v.k))}: ${v.net} XP"><i class="${v.net<0?'n':''}" style="height:${Math.abs(v.net)/mx*50}%"></i><span>${esc(String(parseK(v.k).getDate()))}</span></div>`).join('')}</div>
- <h2 style="margin-top:16px">How points work</h2><div class="xpl sm">${[['Habit fully done','+10 (partial: share of 10)'],['Task finished','+5'],['Goal ticked','+20'],['Training session or run day','+15'],['Running','+2 per km'],['Focus session','+5'],['Water goal reached','+5'],['Weekly review','+20'],['Habit left at 0% when the day ends','−5'],['Task past its due date','−10, then −2 a day'],['Task without a date, 3+ days old (not “Let go”)','−2 a day'],['Skipped, paused or vacation days','no change']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>
+ <h2 style="margin-top:16px">How points work</h2><div class="xpl sm">${[['Habit fully done','+10 (partial: share of 10)'],['Task finished','+5'],['Goal ticked','+20'],['Training session or run day','+15'],['Running','+2 per km'],['Focus session','+5'],['Water goal reached','+5'],['Weekly review','+20'],['Habit left at 0% when the day ends','−5'],['Task past its due date','−10, then −2 a day (for 2 weeks at most)'],['Task without a date, 3+ days old (not “Let go”)','−2 a day (for 2 weeks at most)'],['Late tasks together','at most −30 a day'],['Skipped, paused or vacation days','no change']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>
  <p class="mu sm">Levels get a little longer each time: level 2 at 100 XP, 3 at 300, 4 at 600, 5 at 1,000…</p>`}
 
 /* ---------- life balance ---------- */
@@ -1248,7 +1259,7 @@ function bdCard(c){if(!c)return'';
 function bdAll(k){const o=[];for(const ch of BD.chats)for(const m of ch.msgs)if(m.c&&k.includes(m.c.k))o.push([ch,m.c]);return o}
 function vBuddy(){
  const s=S(),ch=bdChat(),name=s.bName||'Nova',q=BD.q.toLowerCase(),groups={};
- for(const c of BD.chats){if(q&&!(c.title+' '+c.msgs.map(m=>m.t).join(' ')).toLowerCase().includes(q))continue;const w=c.when||whenLbl(c.upd);(groups[w]=groups[w]||[]).push(c)}
+ let cn=0;const cl=q?1e9:lim('ch',40);for(const c of BD.chats){if(q&&!(c.title+' '+c.msgs.map(m=>m.t).join(' ')).toLowerCase().includes(q))continue;if(++cn>cl)break;const w=c.when||whenLbl(c.upd);(groups[w]=groups[w]||[]).push(c)}
  const left=`<aside class="bl card"><button class="btn pri" data-a="bd-new" style="width:100%">${ic('plus')} New chat</button><input id="bdq" placeholder="Search chats" value="${esc(BD.q)}" aria-label="Search chats" style="margin:10px 0">
   <div class="bll">${Object.entries(groups).map(([g,cs])=>`<div class="grp">${esc(g)}</div>`+cs.map(c=>`<button class="bitem${c.id===ch.id?' on':''}" data-a="bd-open" data-id="${c.id}"><i class="md md-${c.mode}"></i><span class="sp"><b>${esc(c.title)}</b><small>${esc(MODES[c.mode][0])} · ${esc(([...c.msgs].reverse().find(m=>m.t)?.t||'').slice(0,46))}</small></span></button>`).join('')).join('')||'<p class="mu sm">No chats match.</p>'}</div></aside>`;
  const sugg=({coach:['How was my week?','What should I focus on today?',BD.real?'Suggest a skill to learn':'Why do I keep missing reading?'],listen:['I just want to talk','Today was a lot','Something good happened'],study:['Quiz me on my notes','Explain my SQL note simply','Make flashcards from Psychology'],plan:['Plan my day','Break down a task','What can I drop this week?']})[ch.mode];
@@ -1264,7 +1275,7 @@ function vBuddy(){
  const nbs=[...new Set(BD.notes.map(n=>n.nb))],shown=BD.notes.filter(n=>!BD.nb||n.nb===BD.nb);
  const panel={
   notes:`<div class="row" style="margin-bottom:10px"><b class="sp">Notebooks</b><button class="btn sm pri" data-a="bd-dump">Brain dump</button></div><div class="chips" style="flex-wrap:wrap;margin-bottom:8px"><button class="chip${!BD.nb?' on':''}" data-a="bd-nb" data-id="">All ${BD.notes.length}</button>${nbs.map(n=>`<button class="chip${BD.nb===n?' on':''}" data-a="bd-nb" data-id="${esc(n)}">${esc(n)} ${BD.notes.filter(x=>x.nb===n).length}</button>`).join('')}</div>
-   ${shown.map(n=>`<details class="note"><summary><b>${esc(n.title)}</b><span class="tag">${esc(n.nb)}</span></summary><p>${esc(n.sum)}</p>${n.pts.length?`<ul>${n.pts.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}${n.q?`<blockquote>“${esc(n.q)}”<button class="btn sm ghost" data-a="bd-q2l" data-id="${esc(n.q)}">+ Add to quotes</button></blockquote>`:''}</details>`).join('')}`,
+   ${shown.slice(0,lim('nt',40)).map(n=>`<details class="note"><summary><b>${esc(n.title)}</b><span class="tag">${esc(n.nb)}</span></summary><p>${esc(n.sum)}</p>${n.pts.length?`<ul>${n.pts.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}${n.q?`<blockquote>“${esc(n.q)}”<button class="btn sm ghost" data-a="bd-q2l" data-id="${esc(n.q)}">+ Add to quotes</button></blockquote>`:''}</details>`).join('')}${moreBtn('nt',Math.min(lim('nt',40),shown.length),shown.length,40)}`,
   memory:`<label class="f">Buddy's name<input data-c="s-set" data-id="bName" value="${esc(name)}"></label>
    <label class="f" style="margin-top:10px">Language<select data-c="s-set" data-id="bLang">${['Auto (follows how you write)','English','Hinglish'].map(x=>`<option${(s.bLang||'Auto (follows how you write)')===x?' selected':''}>${x}</option>`).join('')}</select></label>
    <h3 class="ph">What ${esc(name)} remembers about you</h3>${memList().map((m,i)=>`<div class="mem"><span class="sp">${esc(m)}</span><button class="ib" data-a="bd-memrm" data-id="${i}" aria-label="Forget">✕</button></div>`).join('')}
@@ -1514,7 +1525,9 @@ document.addEventListener('click',async e=>{
  case 't-edit':taskSheet(get(id));break;
  case 't-done':{const x=get(id);st.pop=x.doneAt?null:id;put({...x,doneAt:x.doneAt?null:t});if(!x.doneAt)toast('Task done ✓');break}
  case 't-up':case 't-down':case 't-top':move(pendingTasks(),id,a.slice(2));break;
- case 't-filter':st.tf=id;render();break;
+ case 'more':{const i=id.lastIndexOf(':'),k=id.slice(0,i),n=+id.slice(i+1);LIM[k]=lim(k,n)+n;render();break}
+ case 't-filter':st.tf=id;delete LIM.tk;delete LIM.tkd;render();break;
+ case 't-stale':{const old=staleTasks();if(!old.length)break;if(el.dataset.m==='del'){if(!confirm(`Delete ${old.length} old tasks? This can't be undone.`))break;old.forEach(x=>remove(x.id))}else old.forEach(x=>put({...x,q:'let',due:''},1));VER++;render();toast(el.dataset.m==='del'?`Deleted ${old.length} old tasks`:`Moved ${old.length} old tasks to Let go`);break}
  case 't-view':st.tv=id;st.enter=true;render();break;
  case 'x-add':exSheet();break;
  case 'x-edit':exSheet(get(id));break;
@@ -1559,7 +1572,7 @@ document.addEventListener('change',e=>{
  if(el.dataset.c==='ai-prev'){setS({aiPreview:el.checked});if(el.checked)toast('AI Buddy added to the menu');return}
  if(el.dataset.c==='notif'){(async()=>{const LN=PL('LocalNotifications');if(el.checked){let ok=false;try{const r=await LN.requestPermissions();ok=r.display==='granted'}catch(e){}if(!ok){el.checked=false;toast('Allow notifications for NorthStar in phone settings');return}setS({notif:true});notifSchedule();toast('Notifications on')}else{setS({notif:false});notifSchedule();toast('Notifications off')}})();return}
  if(el.dataset.c==='s-set'){const k=el.dataset.id;setS({[k]:k==='qEvery'?Math.max(5,num(el.value)||30):el.value.trim()})}
- if(el.id==='impf'&&el.files[0]){el.files[0].text().then(txt=>{const j=JSON.parse(txt);let n=0;for(const r of j.records||[]){if(!r.id||!r.kind)continue;const l=R[r.id];if(!l||(r.u||0)>=(l.u||0)){R[r.id]=r;pending.add(r.id);n++}}VER++;saveLocal();push();render();toast(`Restored ${n} items`)}).catch(()=>toast('That file is not a NorthStar backup'))}
+ if(el.id==='impf'&&el.files[0]){el.files[0].text().then(txt=>{const j=JSON.parse(txt);let n=0;for(const r of j.records||[]){if(!r.id||!r.kind)continue;const l=R[r.id];if(r.id==='settings'&&l){R.settings={...l,...r,u:Date.now()};pending.add(r.id);n++;continue}if(!l||(r.u||0)>=(l.u||0)){R[r.id]=r;pending.add(r.id);n++}}VER++;saveLocal();push();render();toast(`Restored ${n} items`)}).catch(()=>toast('That file is not a NorthStar backup'))}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.id==='bdtxt'){e.preventDefault();bdSend(e.target.value);return}if(e.key==='Enter'&&e.target.dataset?.c==='h-val'){e.preventDefault();e.target.blur()}});
 document.addEventListener('focusout',e=>{const el=e.target;if(el.dataset?.c==='h-val'){const L=hlog(today());if(String(L.v?.[el.dataset.id]??'')!==el.value.trim())setLog(el.dataset.id,el.value.trim())}});
@@ -1644,31 +1657,42 @@ async function gApi(path,opt={},retry=true){
  if(r.status===401&&retry){gTok=null;gExp=0;if(NATIVE){try{await PL('GoogleAuth').clearToken({token:t})}catch(e){}}return gApi(path,opt,false)}
  if(!r.ok)throw Object.assign(gErr(r.status===401?'NEEDS_TAP':'ERR','Drive '+r.status),{status:r.status});
  return r}
-async function gUpload(meta,body){const b='nsb'+Date.now().toString(36);
- const data=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`;
- return (await gApi('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:data})).json()}
-async function syncFileId(){if(acct.fid)return acct.fid;
- const q=encodeURIComponent(`name='${SYNCF}' and trashed=false`);
- const r=await (await gApi(`/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=5`)).json();
- if(r.files?.[0]){acct.fid=r.files[0].id;saveAcct()}return acct.fid||null}
+async function gUpload(meta,body,type='application/json'){const b='nsb'+Date.now().toString(36);
+ const data=new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${type}\r\n\r\n`,body,`\r\n--${b}--`]);
+ return (await gApi('/upload/drive/v3/files?uploadType=multipart&fields=id,md5Checksum',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:data})).json()}
+/* The sync file is gzip-compressed (about 8× smaller). Older app versions wrote plain JSON; both are read. */
+const SYNCZ='northstar-sync.json.gz',CANZ=typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined';
+const gzip=str=>new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+const gunzip=r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
 function push(){if(!acct)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),5000)}
+const maxU=()=>{let m=0;for(const id in R)if((R[id].u||0)>m)m=R[id].u;return m};
+function mergeRemote(rem){let changed=0;if(!rem||!rem.R)return {changed,rr:{}};const rr=(rem.v||0)<DATA_V?migrate({v:rem.v||0,R:rem.R}).R:rem.R;
+ if(!acct.first&&rr.settings&&R.settings){R.settings={...R.settings,...rr.settings,u:Date.now()};changed++}
+ for(const id in rr){const r=rr[id],l=R[id];if(r&&r.id&&r.kind&&(!l||(r.u||0)>(l.u||0))){R[id]=r;changed++}}
+ return {changed,rr}}
 async function syncNow(){
  if(!acct||!loaded)return;
  if(!navigator.onLine){setSync('offline');return}
  if(syncBusy){syncAgain=true;return}syncBusy=true;setSync('syncing');
  try{
-  let fid=await syncFileId(),rem=null;
-  if(fid){try{rem=await (await gApi(`/drive/v3/files/${fid}?alt=media`)).json()}catch(e){if(e.status===404){acct.fid=null;saveAcct();fid=await syncFileId();if(fid)rem=await (await gApi(`/drive/v3/files/${fid}?alt=media`)).json()}else throw e}}
-  let changed=0;const rr=rem&&rem.R?((rem.v||0)<DATA_V?migrate({v:rem.v||0,R:rem.R}).R:rem.R):{};
-  if(!acct.first&&rr.settings&&R.settings){R.settings={...R.settings,...rr.settings,u:Date.now()};changed++}
-  for(const id in rr){const r=rr[id],l=R[id];if(r&&r.id&&r.kind&&(!l||(r.u||0)>(l.u||0))){R[id]=r;changed++}}
-  const up=!rem||Object.keys(R).some(id=>!rr[id]||(R[id].u||0)>(rr[id].u||0));
+  const q=encodeURIComponent(`(name='${SYNCZ}' or name='${SYNCF}') and trashed=false`);
+  const files=(await (await gApi(`/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,md5Checksum,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=10`)).json()).files||[];
+  const zf=files.find(f=>f.name===SYNCZ),jf=files.find(f=>f.name===SYNCF),seen=acct.seen||{};
+  let changed=0,downloaded=false,rrAll={};
+  const fp=f=>f.md5Checksum||f.modifiedTime||'';let gotTarget=false;
+  for(const f of [jf,zf]){if(!f||(fp(f)&&seen[f.id]===fp(f)))continue;
+   const r=await gApi(`/drive/v3/files/${f.id}?alt=media`);const txt=f.name===SYNCZ?(CANZ?await gunzip(r):null):await r.text();if(txt==null)continue;
+   const m=mergeRemote(JSON.parse(txt));changed+=m.changed;downloaded=true;Object.assign(rrAll,m.rr);seen[f.id]=fp(f);if(f===(CANZ?zf:jf))gotTarget=true}
+  const target=CANZ?zf:jf;
+  const up=!target||!acct.first||pending.size>0||(gotTarget&&Object.keys(R).some(id=>!rrAll[id]||(R[id].u||0)>(rrAll[id].u||0)));const sent=[...pending];
   if(changed){VER++;await persist();render();notifSoon()}
-  if(up){const body=JSON.stringify({v:DATA_V,app:APP_VERSION,saved:new Date().toISOString(),dev:DEV,R});
-   if(fid)await gApi(`/upload/drive/v3/files/${fid}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body});
-   else{const r=await gUpload({name:SYNCF,parents:['appDataFolder']},body);acct.fid=r.id}}
-  if(!acct.first){acct.first=today()}saveAcct();
-  pending.clear();lastSync=Date.now();lsSet('northstar.lastSync',lastSync);setSync('synced');
+  if(up){const json=JSON.stringify({v:DATA_V,app:APP_VERSION,saved:new Date().toISOString(),dev:DEV,R});
+   const body=CANZ?await gzip(json):json,type=CANZ?'application/gzip':'application/json';
+   let res;if(target)res=await (await gApi(`/upload/drive/v3/files/${target.id}?uploadType=media&fields=id,md5Checksum`,{method:'PATCH',headers:{'Content-Type':type},body})).json();
+   else res=await gUpload({name:CANZ?SYNCZ:SYNCF,parents:['appDataFolder']},body,type);
+   if(res?.id)seen[res.id]=res.md5Checksum||'';acct.lastUpBytes=body.size||body.length;for(const id of sent)pending.delete(id);persist()}
+  acct.seen=seen;if(!acct.first)acct.first=today();saveAcct();
+  lastSync=Date.now();lsSet('northstar.lastSync',lastSync);setSync('synced');
   backupDaily().catch(e=>console.warn('backup',e));
  }catch(e){console.warn('sync',e);setSync(e.code==='NEEDS_TAP'?'tap':e.code==='SETUP'?'setup':navigator.onLine?'error':'offline')}
  finally{syncBusy=false;if(syncAgain){syncAgain=false;setTimeout(()=>syncNow(),400)}}}
@@ -1837,7 +1861,7 @@ async function aiInsight(k,el){busy(el,1);
 /* ---------- boot ---------- */
 (async()=>{
  const d=await loadStore();
- if(d){const m=migrate(d);R=m.R||{};pending=new Set(m.p||[])}
+ if(d){const m=migrate(d);R=m.R||{};VER++;pending=new Set(m.p||[])}
  loaded=true;VER++;
  {const h=location.hash.slice(1);if(VIEWS.includes(h))st.view=h}
  render();ro.observe($('#view'));ftPaint();
